@@ -1,0 +1,495 @@
+import assert from "node:assert/strict";
+import { before, describe, test } from "node:test";
+import { TestDb, anon, user } from "./harness.ts";
+
+let db: TestDb;
+const ids: Record<string, string> = {};
+let lawsCommittee: string;
+let agriCommittee: string;
+
+const QC_OK = {
+  correct_final: true,
+  complete: true,
+  signed_attested: true,
+  metadata_complete: true,
+};
+
+async function registerMatter(by: string, fields: Record<string, unknown>) {
+  const cols = Object.keys(fields);
+  const [row] = await db.as<{ id: string; ltn: string }>(
+    user(by),
+    `insert into public.matters (${cols.join(", ")})
+     values (${cols.map((_, i) => `$${i + 1}`).join(", ")})
+     returning id, ltn`,
+    Object.values(fields),
+  );
+  return row;
+}
+
+before(async () => {
+  db = await TestDb.create();
+  ids.admin = await db.createUser("Secretary", "admin");
+  ids.staff = await db.createUser("Staff", "staff");
+  ids.vm = await db.createUser("Vice Mayor", "presiding_officer");
+  ids.chair = await db.createUser("Chair Laws", "member");
+  ids.member = await db.createUser("Member Agri", "member");
+  ids.outsider = await db.createUser("Member Other", "member");
+  ids.inactive = await db.createUser("Former Member", "member");
+  await db.as("postgres", `update public.users set active = false where id = $1`, [ids.inactive]);
+
+  [{ id: lawsCommittee }] = await db.as<{ id: string }>(
+    user(ids.admin),
+    `insert into public.committees (name, chair_id) values ('Laws and Ordinances', $1) returning id`,
+    [ids.chair],
+  );
+  [{ id: agriCommittee }] = await db.as<{ id: string }>(
+    user(ids.admin),
+    `insert into public.committees (name) values ('Agriculture') returning id`,
+  );
+  await db.as(
+    user(ids.admin),
+    `insert into public.committee_members (committee_id, user_id, member_role)
+     values ($1, $2, 'chair'), ($3, $4, 'member')`,
+    [lawsCommittee, ids.chair, agriCommittee, ids.member],
+  );
+  await db.as(user(ids.admin), `insert into public.barangays (code, name) values ('MAG2', 'Magais II'), ('TST1', 'Test Barangay')`);
+});
+
+describe("accounts", () => {
+  test("a new Auth account gets a users row with the role from app_metadata", async () => {
+    const rows = await db.as<{ role: string; name: string }>(
+      "postgres",
+      `select role, name from public.users where id = $1`,
+      [ids.staff],
+    );
+    assert.deepEqual(rows, [{ role: "staff", name: "Staff" }]);
+  });
+
+  test("a member cannot promote themselves", async () => {
+    const rows = await db.as(
+      user(ids.member),
+      `update public.users set role = 'admin' where id = $1 returning id`,
+      [ids.member],
+    );
+    assert.equal(rows.length, 0);
+  });
+});
+
+describe("Legislative Tracking Number", () => {
+  test("is generated per year and per type, ignoring anything typed", async () => {
+    const a = await registerMatter(ids.staff, {
+      ltn: "LTN-TYPED-BY-HAND",
+      type: "ORD",
+      subject: "First ordinance",
+      source: "SB Member",
+      date_received: "2026-03-01T09:00:00+08:00",
+    });
+    const b = await registerMatter(ids.staff, {
+      type: "ORD",
+      subject: "Second ordinance",
+      source: "SB Member",
+      date_received: "2026-03-02T09:00:00+08:00",
+    });
+    const c = await registerMatter(ids.staff, {
+      type: "RES",
+      subject: "A resolution",
+      source: "Mayor's Office",
+      origin_barangay_code: "MAG2",
+      date_received: "2026-03-02T09:00:00+08:00",
+    });
+    assert.equal(a.ltn, "LTN-2026-ORD-001");
+    assert.equal(b.ltn, "LTN-2026-ORD-002");
+    assert.equal(c.ltn, "LTN-2026-RES-001", "origin is only used for barangay ordinances");
+  });
+
+  test("includes the origin barangay and counts each barangay separately", async () => {
+    const bo = (origin: string) =>
+      registerMatter(ids.staff, {
+        type: "BO",
+        subject: "Barangay ordinance for review",
+        source: `Barangay ${origin}`,
+        origin_barangay_code: origin,
+        date_received: "2026-05-04T10:00:00+08:00",
+      });
+    assert.equal((await bo("MAG2")).ltn, "LTN-2026-BO-MAG2-001");
+    assert.equal((await bo("MAG2")).ltn, "LTN-2026-BO-MAG2-002");
+    assert.equal((await bo("TST1")).ltn, "LTN-2026-BO-TST1-001");
+    assert.equal((await bo("MAG2")).ltn, "LTN-2026-BO-MAG2-003");
+  });
+
+  test("refuses a barangay ordinance without an origin", async () => {
+    await assert.rejects(
+      registerMatter(ids.staff, { type: "BO", subject: "x", source: "y" }),
+      /needs an origin barangay/,
+    );
+  });
+
+  test("uses the Manila date to pick the year and restarts each year", async () => {
+    const m = await registerMatter(ids.staff, {
+      type: "ORD",
+      subject: "Received on New Year's Day in Manila",
+      source: "SB Member",
+      date_received: "2026-12-31T17:30:00Z",
+    });
+    assert.equal(m.ltn, "LTN-2027-ORD-001");
+  });
+
+  test("cannot be changed afterwards", async () => {
+    const m = await registerMatter(ids.admin, { type: "COR", subject: "Letter", source: "DILG" });
+    await assert.rejects(
+      db.as(user(ids.admin), `update public.matters set ltn = 'LTN-X' where id = $1`, [m.id]),
+      /cannot be changed/,
+    );
+    await assert.rejects(
+      db.as(user(ids.admin), `update public.matters set type = 'REQ' where id = $1`, [m.id]),
+      /cannot be changed/,
+    );
+  });
+
+  test("members cannot register matters", async () => {
+    await assert.rejects(
+      registerMatter(ids.member, { type: "ORD", subject: "x", source: "y" }),
+      /row-level security/,
+    );
+  });
+});
+
+describe("status changes", () => {
+  test("write the status history with the note, and the audit log", async () => {
+    const m = await registerMatter(ids.admin, {
+      type: "ORD",
+      subject: "Status test",
+      source: "SB Member",
+      responsible_user_id: ids.staff,
+    });
+    await db.as(user(ids.staff), `select public.change_matter_status($1, 'REF', 'Referred to Laws')`, [m.id]);
+
+    const history = await db.as<{ from_code: string | null; to_code: string; note: string | null; changed_by: string | null }>(
+      user(ids.member),
+      `select from_code, to_code, note, changed_by from public.status_history where matter_id = $1 order by id`,
+      [m.id],
+    );
+    assert.deepEqual(history, [
+      { from_code: null, to_code: "REC", note: null, changed_by: ids.admin },
+      { from_code: "REC", to_code: "REF", note: "Referred to Laws", changed_by: ids.staff },
+    ]);
+
+    const audit = await db.as<{ action: string; user_id: string }>(
+      user(ids.admin),
+      `select action, user_id from public.audit_log where entity = 'matters' and entity_id = $1 order by id`,
+      [m.id],
+    );
+    assert.deepEqual(audit.map((a) => a.action), ["insert", "status_change"]);
+    assert.equal(audit[1].user_id, ids.staff);
+  });
+
+  test("are refused for members and for staff on matters not assigned to them", async () => {
+    const m = await registerMatter(ids.admin, { type: "ORD", subject: "Not yours", source: "x" });
+    await assert.rejects(
+      db.as(user(ids.member), `select public.change_matter_status($1, 'APP')`, [m.id]),
+      /may not change its status/,
+    );
+    await assert.rejects(
+      db.as(user(ids.staff), `select public.change_matter_status($1, 'APP')`, [m.id]),
+      /may not change its status/,
+    );
+  });
+
+  test("history cannot be edited or deleted, even by the database owner", async () => {
+    await assert.rejects(db.as("postgres", `update public.status_history set note = 'edited'`), /permanent record/);
+    await assert.rejects(db.as("postgres", `delete from public.status_history`), /permanent record/);
+  });
+});
+
+describe("matter access", () => {
+  let restricted: string;
+  before(async () => {
+    ({ id: restricted } = await registerMatter(ids.admin, {
+      type: "COM",
+      subject: "Confidential administrative case",
+      source: "Office of the Mayor",
+      access_level: "restricted",
+    }));
+  });
+
+  const canSee = async (who: ReturnType<typeof user> | typeof anon, id: string) =>
+    (await db.as(who, `select id from public.matters where id = $1`, [id])).length === 1;
+
+  test("restricted matters are hidden from members, staff and the Vice Mayor", async () => {
+    assert.equal(await canSee(user(ids.admin), restricted), true);
+    assert.equal(await canSee(user(ids.member), restricted), false);
+    assert.equal(await canSee(user(ids.staff), restricted), false);
+    assert.equal(await canSee(user(ids.vm), restricted), false);
+  });
+
+  test("a named user can see a restricted matter", async () => {
+    await db.as(
+      user(ids.admin),
+      `insert into public.access_grants (user_id, matter_id) values ($1, $2)`,
+      [ids.member, restricted],
+    );
+    assert.equal(await canSee(user(ids.member), restricted), true);
+    assert.equal(await canSee(user(ids.outsider), restricted), false);
+  });
+
+  test("internal matters are visible to active users only, never to the public", async () => {
+    const m = await registerMatter(ids.staff, { type: "ORD", subject: "Internal", source: "x" });
+    assert.equal(await canSee(user(ids.member), m.id), true);
+    assert.equal(await canSee(user(ids.inactive), m.id), false);
+    await assert.rejects(canSee(anon, m.id), /permission denied for table matters/);
+  });
+});
+
+describe("documents and publishing", () => {
+  let matterId: string;
+  let draftId: string;
+  let finalId: string;
+
+  before(async () => {
+    ({ id: matterId } = await registerMatter(ids.admin, { type: "ORD", subject: "Anti-littering", source: "SB" }));
+    [{ id: draftId }] = await db.as<{ id: string }>(
+      user(ids.staff),
+      `insert into public.documents (matter_id, title, doc_type, version, access_level, file_path)
+       values ($1, 'Anti-littering draft', 'ordinance', 1, 'public', 'internal-docs/x_DRAFT_v01.pdf') returning id`,
+      [matterId],
+    );
+    [{ id: finalId }] = await db.as<{ id: string }>(
+      user(ids.staff),
+      `insert into public.documents (matter_id, title, doc_type, is_final, access_level, file_path,
+         number, series_year, subject_category, keywords, summary)
+       values ($1, 'Anti-Littering Ordinance', 'ordinance', true, 'public', 'public-docs/x_FINAL_APPROVED.pdf',
+         '12', 2026, 'environment', '{litter,waste}', 'Prohibits littering in public places') returning id`,
+      [matterId],
+    );
+  });
+
+  const publish = (by: string, id: string, qc: object = QC_OK) =>
+    db.as(user(by), `update public.documents set published_at = now(), qc_checklist = $2 where id = $1`, [id, qc]);
+
+  test("staff cannot publish", async () => {
+    await assert.rejects(publish(ids.staff, finalId), /Only the SB Secretary/);
+  });
+
+  test("the admin cannot publish without every QC item ticked", async () => {
+    await assert.rejects(publish(ids.admin, finalId, { ...QC_OK, signed_attested: false }), /quality-check/);
+  });
+
+  test("a draft cannot be published", async () => {
+    await assert.rejects(publish(ids.admin, draftId), /final file/);
+  });
+
+  test("the public sees nothing until the admin publishes, then only the final", async () => {
+    const visible = () => db.as<{ id: string }>(anon, `select id from public.documents`);
+    assert.deepEqual(await visible(), []);
+
+    await publish(ids.admin, finalId);
+    assert.deepEqual((await visible()).map((d) => d.id), [finalId]);
+
+    const [doc] = await db.as<{ published_by: string }>(anon, `select published_by from public.documents where id = $1`, [finalId]);
+    assert.equal(doc.published_by, ids.admin);
+  });
+
+  test("full-text search finds published documents by keyword", async () => {
+    const rows = await db.as<{ id: string }>(
+      anon,
+      `select id from public.documents where search @@ websearch_to_tsquery('simple', 'waste')`,
+    );
+    assert.deepEqual(rows.map((r) => r.id), [finalId]);
+  });
+
+  test("a published file is locked", async () => {
+    await assert.rejects(
+      db.as(user(ids.admin), `update public.documents set file_path = 'other.pdf' where id = $1`, [finalId]),
+      /locked/,
+    );
+  });
+
+  test("publishing is written to the audit log", async () => {
+    const rows = await db.as<{ action: string }>(
+      user(ids.admin),
+      `select action from public.audit_log where entity = 'documents' and entity_id = $1 order by id`,
+      [finalId],
+    );
+    assert.deepEqual(rows.map((r) => r.action), ["upload", "publish"]);
+  });
+});
+
+describe("audit log", () => {
+  test("cannot be changed or deleted, even by the database owner", async () => {
+    await assert.rejects(db.as("postgres", `update public.audit_log set action = 'x'`), /permanent record/);
+    await assert.rejects(db.as("postgres", `delete from public.audit_log`), /permanent record/);
+    await assert.rejects(db.as("postgres", `truncate public.audit_log`), /permanent record/);
+  });
+
+  test("is readable only by the admin and writable by nobody through the API", async () => {
+    assert.equal((await db.as(user(ids.member), `select id from public.audit_log`)).length, 0);
+    assert.ok((await db.as(user(ids.admin), `select id from public.audit_log`)).length > 0);
+    await assert.rejects(
+      db.as(user(ids.admin), `insert into public.audit_log (action, entity) values ('fake', 'x')`),
+      /permission denied/,
+    );
+    await assert.rejects(
+      db.as(user(ids.admin), `select public.write_audit('fake', 'x', null)`),
+      /permission denied/,
+    );
+  });
+
+  test("records sign-ins", async () => {
+    await db.as(user(ids.member), `select public.record_sign_in()`);
+    const rows = await db.as(
+      user(ids.admin),
+      `select id from public.audit_log where action = 'sign_in' and user_id = $1`,
+      [ids.member],
+    );
+    assert.equal(rows.length, 1);
+  });
+});
+
+describe("routing acknowledgment", () => {
+  let routingId: string;
+  let matterId: string;
+
+  before(async () => {
+    ({ id: matterId } = await registerMatter(ids.admin, {
+      type: "BO",
+      subject: "Routing test",
+      source: "Barangay",
+      origin_barangay_code: "MAG2",
+      status_code: "REF",
+    }));
+    [{ id: routingId }] = await db.as<{ id: string }>(
+      user(ids.staff),
+      `insert into public.routings (matter_id, routed_to_committee_id, required_action, target_date)
+       values ($1, $2, 'review', '2027-01-15') returning id`,
+      [matterId, lawsCommittee],
+    );
+  });
+
+  test("someone outside the committee cannot acknowledge", async () => {
+    await assert.rejects(
+      db.as(user(ids.outsider), `select public.acknowledge_routing($1)`, [routingId]),
+      /not sent to you/,
+    );
+  });
+
+  test("a committee member acknowledges with name and time; the status is unchanged", async () => {
+    await db.as(user(ids.chair), `select public.acknowledge_routing($1)`, [routingId]);
+    const [r] = await db.as<{ acknowledged_by: string; acknowledged_at: string | null }>(
+      user(ids.admin),
+      `select acknowledged_by, acknowledged_at from public.routings where id = $1`,
+      [routingId],
+    );
+    assert.equal(r.acknowledged_by, ids.chair);
+    assert.ok(r.acknowledged_at);
+    const [m] = await db.as<{ status_code: string }>(
+      user(ids.admin),
+      `select status_code from public.matters where id = $1`,
+      [matterId],
+    );
+    assert.equal(m.status_code, "REF");
+  });
+
+  test("members cannot edit routings directly", async () => {
+    const rows = await db.as(
+      user(ids.chair),
+      `update public.routings set target_date = '2030-01-01' where id = $1 returning id`,
+      [routingId],
+    );
+    assert.equal(rows.length, 0);
+  });
+});
+
+describe("events and invites", () => {
+  let inviteId: string;
+  before(async () => {
+    const [{ id: eventId }] = await db.as<{ id: string }>(
+      user(ids.staff),
+      `insert into public.events (type, title, starts_at) values ('committee_hearing', 'Hearing', now() + interval '3 days') returning id`,
+    );
+    [{ id: inviteId }] = await db.as<{ id: string }>(
+      user(ids.staff),
+      `insert into public.event_invites (event_id, user_id) values ($1, $2) returning id`,
+      [eventId, ids.member],
+    );
+    await db.as(
+      user(ids.staff),
+      `insert into public.event_invites (event_id, external_name, external_email) values ($1, 'Resource Person', 'rp@example.test')`,
+      [eventId],
+    );
+  });
+
+  test("only the invitee can answer their invite", async () => {
+    await assert.rejects(
+      db.as(user(ids.outsider), `select public.respond_to_invite($1, 'accepted')`, [inviteId]),
+      /not sent to you/,
+    );
+    const [r] = await db.as<{ response: string }>(
+      user(ids.member),
+      `select (public.respond_to_invite($1, 'accepted')).response`,
+      [inviteId],
+    );
+    assert.equal(r.response, "accepted");
+  });
+
+  test("members see only their own invite, not external invitees' emails", async () => {
+    const rows = await db.as<{ external_email: string | null }>(user(ids.member), `select external_email from public.event_invites`);
+    assert.deepEqual(rows, [{ external_email: null }]);
+  });
+});
+
+describe("actions", () => {
+  test("get an ACT number from the database", async () => {
+    const m = await registerMatter(ids.admin, { type: "ORD", subject: "With action", source: "x" });
+    const [a] = await db.as<{ act_no: string }>(
+      user(ids.staff),
+      `insert into public.actions (act_no, matter_id, description, deadline)
+       values ('typed', $1, 'Prepare committee report', '2027-01-10') returning act_no`,
+      [m.id],
+    );
+    assert.match(a.act_no, /^ACT-\d{4}-0001$/);
+  });
+});
+
+describe("comments", () => {
+  test("members comment as themselves only", async () => {
+    const m = await registerMatter(ids.admin, { type: "ORD", subject: "Discuss", source: "x" });
+    await db.as(user(ids.member), `insert into public.comments (matter_id, user_id, body) values ($1, $2, 'Noted')`, [m.id, ids.member]);
+    await assert.rejects(
+      db.as(user(ids.member), `insert into public.comments (matter_id, user_id, body) values ($1, $2, 'Forged')`, [m.id, ids.chair]),
+      /row-level security/,
+    );
+  });
+});
+
+describe("traffic-light flags", () => {
+  test("follow the target date, external waits and finished statuses", async () => {
+    const cases: [string, number | null, boolean, string | null][] = [
+      ["REV", -1, false, "red"],
+      ["REV", -1, true, "red"],
+      ["REV", 0, false, "orange"],
+      ["REV", 3, false, "orange"],
+      ["REV", 5, false, "yellow"],
+      ["REV", 7, false, "yellow"],
+      ["REV", 20, true, "black"],
+      ["REV", null, true, "black"],
+      ["REV", 20, false, "green"],
+      ["REV", null, false, "green"],
+      ["CLS", -10, false, null],
+      ["REL", -10, false, null],
+    ];
+    for (const [status, days, waiting, expected] of cases) {
+      const [r] = await db.as<{ flag: string | null }>(
+        "postgres",
+        `select public.matter_flag($1::public.status_code,
+           case when $2::int is null then null else public.manila_today() + $2::int end, $3) as flag`,
+        [status, days, waiting],
+      );
+      assert.equal(r.flag, expected, `${status}, ${days} days, waiting=${waiting}`);
+    }
+  });
+
+  test("the view respects matter access", async () => {
+    const rows = await db.as(anon, `select * from public.matter_flags`).catch((e: Error) => e);
+    assert.ok(rows instanceof Error && /permission denied/.test(rows.message));
+  });
+});

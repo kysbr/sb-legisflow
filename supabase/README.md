@@ -13,7 +13,7 @@ The migrations in [`migrations/`](migrations/) build the whole Master Legislativ
 
 | Rule | Where |
 | --- | --- |
-| LTN is generated, never typed | `matters_before_insert` overwrites any typed value with `LTN-YYYY-TYPE[-ORIGIN]-NNN` |
+| LTN is generated, never typed | `matters_before_insert` overwrites any typed value with `LTN-YYYY-TYPE[-ORIGIN]-NNN`. NNN restarts each year, per type, and per barangay for BO |
 | LTN never changes | `matters_before_update` refuses changes to the LTN, type, origin or year received |
 | Every status change is recorded | `matters_record_status` writes `status_history`. Use `change_matter_status(id, code, note)` to attach a note |
 | Only the Secretary publishes | `documents_guard` requires the admin role, a final file with access level Public, and all four QC items ticked |

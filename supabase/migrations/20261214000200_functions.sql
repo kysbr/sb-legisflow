@@ -153,8 +153,9 @@ begin
   end if;
 
   yr := public.manila_year(new.date_received);
-  -- Sequence is per year and per type (all BO matters share one sequence).
-  seq := public.next_number('LTN-' || new.type, yr);
+  -- Sequence is per year and per type; barangay ordinances count per barangay
+  -- (LTN-2026-BO-MAG2-003 is the 3rd from Magais II in 2026).
+  seq := public.next_number('LTN-' || new.type || coalesce('-' || new.origin_barangay_code, ''), yr);
   new.ltn := 'LTN-' || yr || '-' || new.type
     || coalesce('-' || new.origin_barangay_code, '')
     || '-' || lpad(seq::text, 3, '0');

@@ -18,6 +18,7 @@ Requires Node.js 20 or later.
 npm install
 cp .env.example .env.local   # then fill in your Supabase project's URL and anon key
 npm run dev                  # http://localhost:3000
+npm test                     # database tests (runs the migrations in PGlite)
 ```
 
 Before a Supabase project is connected, the pages still load. They show no data, and the Console shows a reminder to connect.
@@ -32,6 +33,8 @@ src/components/     Shared UI (app shell, status badge; shadcn/ui in components/
 src/lib/status.ts   The fixed list of status codes and their labels
 src/lib/i18n.ts     All user-facing labels (English now, Filipino later)
 src/lib/supabase/   Supabase clients for server and browser
+supabase/           Database migrations (see supabase/README.md)
+tests/db/           Database tests
 ```
 
 ## Build progress
@@ -39,7 +42,7 @@ src/lib/supabase/   Supabase clients for server and browser
 The build follows the plan in phases, one small pull request at a time.
 
 - [x] Phase 1.1: Project skeleton, theme and the three interfaces' layouts
-- [ ] Phase 1.2: Database schema, LTN generator, row-level security, audit log
+- [x] Phase 1.2: Database schema, LTN generator, row-level security, audit log
 - [ ] Phase 1.3: Seed data, sign-in and roles
 - [ ] Phase 1.4: New matter wizard, registry, matter detail
 - [ ] Phase 1.5: Document uploads with versions, publish flow

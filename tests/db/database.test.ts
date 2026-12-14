@@ -52,7 +52,7 @@ before(async () => {
      values ($1, $2, 'chair'), ($3, $4, 'member')`,
     [lawsCommittee, ids.chair, agriCommittee, ids.member],
   );
-  await db.as(user(ids.admin), `insert into public.barangays (code, name) values ('MAG2', 'Magais II')`);
+  await db.as(user(ids.admin), `insert into public.barangays (code, name) values ('MAG2', 'Magais II'), ('TST1', 'Test Barangay')`);
 });
 
 describe("accounts", () => {
@@ -102,15 +102,19 @@ describe("Legislative Tracking Number", () => {
     assert.equal(c.ltn, "LTN-2026-RES-001", "origin is only used for barangay ordinances");
   });
 
-  test("includes the origin barangay for barangay ordinances", async () => {
-    const m = await registerMatter(ids.staff, {
-      type: "BO",
-      subject: "Regulation of Coconut Buyers",
-      source: "Barangay Magais II",
-      origin_barangay_code: "MAG2",
-      date_received: "2026-05-04T10:00:00+08:00",
-    });
-    assert.equal(m.ltn, "LTN-2026-BO-MAG2-001");
+  test("includes the origin barangay and counts each barangay separately", async () => {
+    const bo = (origin: string) =>
+      registerMatter(ids.staff, {
+        type: "BO",
+        subject: "Barangay ordinance for review",
+        source: `Barangay ${origin}`,
+        origin_barangay_code: origin,
+        date_received: "2026-05-04T10:00:00+08:00",
+      });
+    assert.equal((await bo("MAG2")).ltn, "LTN-2026-BO-MAG2-001");
+    assert.equal((await bo("MAG2")).ltn, "LTN-2026-BO-MAG2-002");
+    assert.equal((await bo("TST1")).ltn, "LTN-2026-BO-TST1-001");
+    assert.equal((await bo("MAG2")).ltn, "LTN-2026-BO-MAG2-003");
   });
 
   test("refuses a barangay ordinance without an origin", async () => {

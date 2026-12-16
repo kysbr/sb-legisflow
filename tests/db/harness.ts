@@ -9,15 +9,14 @@ import { PGlite } from "@electric-sql/pglite";
 
 const MIGRATIONS = join(import.meta.dirname, "..", "..", "supabase", "migrations");
 
-// The parts of Supabase that the migrations rely on.
+// The parts of Supabase that the migrations rely on. Like newer Supabase
+// projects, API roles get no automatic access to new tables or functions,
+// so the migrations' own grants are what the tests exercise.
 const SUPABASE_STUB = `
 create role anon nologin;
 create role authenticated nologin;
 create role service_role nologin bypassrls;
-grant usage on schema public to anon, authenticated, service_role;
-alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
-alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
-alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
+alter default privileges in schema public revoke execute on functions from public;
 
 create schema auth;
 grant usage on schema auth to anon, authenticated, service_role;
@@ -87,3 +86,4 @@ export class TestDb {
 
 export const user = (userId: string): Who => ({ role: "authenticated", userId });
 export const anon: Who = { role: "anon" };
+export const serviceRole: Who = { role: "service_role" };

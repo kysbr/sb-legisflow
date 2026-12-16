@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { before, describe, test } from "node:test";
-import { TestDb, anon, user } from "./harness.ts";
+import { TestDb, anon, serviceRole, user } from "./harness.ts";
 
 let db: TestDb;
 const ids: Record<string, string> = {};
@@ -491,5 +491,23 @@ describe("traffic-light flags", () => {
   test("the view respects matter access", async () => {
     const rows = await db.as(anon, `select * from public.matter_flags`).catch((e: Error) => e);
     assert.ok(rows instanceof Error && /permission denied/.test(rows.message));
+  });
+});
+
+describe("service role (server-side scripts)", () => {
+  test("can read every table and register a matter", async () => {
+    for (const t of [
+      "users", "committees", "committee_members", "matters", "status_history", "routings",
+      "documents", "actions", "events", "event_invites", "comments", "notifications",
+      "audit_log", "matter_flags", "subject_categories", "barangays", "matter_types",
+    ]) {
+      await db.as(serviceRole, `select 1 from public.${t} limit 1`);
+    }
+    const [m] = await db.as<{ ltn: string; created_by: string | null }>(
+      serviceRole,
+      `insert into public.matters (type, subject, source) values ('REQ', 'Seeded', 'Script') returning ltn, created_by`,
+    );
+    assert.match(m.ltn, /^LTN-\d{4}-REQ-001$/);
+    assert.equal(m.created_by, null);
   });
 });

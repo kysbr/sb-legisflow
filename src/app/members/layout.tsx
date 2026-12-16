@@ -1,8 +1,12 @@
 import type { Metadata } from "next";
 import { AppShell } from "@/components/app-shell";
+import { CONSOLE_ROLES, MEMBER_PORTAL_ROLES, requireRole } from "@/lib/auth";
 import { t } from "@/lib/i18n";
 
 export const metadata: Metadata = { title: t.members.title };
+
+// Every Members Portal screen depends on who is signed in.
+export const instant = false;
 
 const nav = [
   { href: "/members", label: t.members.nav.home, exact: true },
@@ -12,9 +16,19 @@ const nav = [
   { href: "/members/notifications", label: t.members.nav.notifications },
 ];
 
-export default function MembersLayout({ children }: LayoutProps<"/members">) {
+export default async function MembersLayout({ children }: LayoutProps<"/members">) {
+  const user = await requireRole(MEMBER_PORTAL_ROLES, "/members");
   return (
-    <AppShell title={t.members.title} nav={nav}>
+    <AppShell
+      title={t.members.title}
+      nav={nav}
+      user={user}
+      switchTo={
+        CONSOLE_ROLES.includes(user.role)
+          ? { href: "/console", label: t.console.title }
+          : undefined
+      }
+    >
       {children}
     </AppShell>
   );

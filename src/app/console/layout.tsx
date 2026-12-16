@@ -1,8 +1,12 @@
 import type { Metadata } from "next";
 import { AppShell } from "@/components/app-shell";
+import { CONSOLE_ROLES, requireRole } from "@/lib/auth";
 import { t } from "@/lib/i18n";
 
 export const metadata: Metadata = { title: t.console.title };
+
+// Every Console screen depends on who is signed in; there is no shared static shell.
+export const instant = false;
 
 const nav = [
   { href: "/console", label: t.console.nav.dashboard, exact: true },
@@ -14,9 +18,15 @@ const nav = [
   { href: "/console/settings", label: t.console.nav.settings },
 ];
 
-export default function ConsoleLayout({ children }: LayoutProps<"/console">) {
+export default async function ConsoleLayout({ children }: LayoutProps<"/console">) {
+  const user = await requireRole(CONSOLE_ROLES, "/console");
   return (
-    <AppShell title={t.console.title} nav={nav}>
+    <AppShell
+      title={t.console.title}
+      nav={nav}
+      user={user}
+      switchTo={{ href: "/members", label: t.members.title }}
+    >
       {children}
     </AppShell>
   );

@@ -8,6 +8,7 @@ The migrations in [`migrations/`](migrations/) build the whole Master Legislativ
 | `…0200_functions.sql` | LTN and ACT numbering, status history, audit log, publish guard, acknowledge/RSVP functions, traffic-light flags |
 | `…0300_security.sql` | Row-level security: who can read and change what |
 | `…0400_reference_data.sql` | Matter type codes and the 17 subject categories |
+| `20261216000100_explicit_grants.sql` | Grants for the service role and the security helper functions. Newer Supabase projects don't grant these automatically |
 
 ## How the rules are enforced
 
@@ -26,6 +27,8 @@ The migrations in [`migrations/`](migrations/) build the whole Master Legislativ
 ## Roles
 
 New accounts take their role from the Auth user's **app_metadata** `role` (`admin`, `staff`, `presiding_officer`, `member`). Only the service role can set app_metadata. An account created without a role becomes a `member`.
+
+The role is stored twice: in `public.users.role`, which the database rules use, and in the account's app_metadata, which sits inside the signed session token. The app's proxy reads the token copy to keep non-console roles out of `/console` before any page renders. Whenever a role changes, update both. A changed role reaches the token the next time the user signs in.
 
 ## Testing
 

@@ -19,7 +19,19 @@ npm install
 cp .env.example .env.local   # then fill in your Supabase project's URL and anon key
 npm run dev                  # http://localhost:3000
 npm test                     # database tests (runs the migrations in PGlite)
+npm run seed                 # load sample data into the Supabase project in .env.local
 ```
+
+## Sample accounts
+
+`npm run seed` creates nine fictional accounts at `@sb-delgallego.test`. They all use the `SEED_PASSWORD` from `.env.local`. They are for testing only: delete them before the SB starts using the site.
+
+| Email | Role | Lands on |
+| --- | --- | --- |
+| `secretary@sb-delgallego.test` | SB Secretary (admin) | `/console` |
+| `records@sb-delgallego.test` | Legislative staff | `/console` |
+| `vicemayor@sb-delgallego.test` | Presiding Officer | `/members` |
+| `member.a@` … `member.f@sb-delgallego.test` | SB Members, each chairing one committee | `/members` |
 
 Before a Supabase project is connected, the pages still load. They show no data, and the Console shows a reminder to connect.
 
@@ -43,7 +55,7 @@ The build follows the plan in phases, one small pull request at a time.
 
 - [x] Phase 1.1: Project skeleton, theme and the three interfaces' layouts
 - [x] Phase 1.2: Database schema, LTN generator, row-level security, audit log
-- [ ] Phase 1.3: Seed data, sign-in and roles
+- [x] Phase 1.3: Seed data, sign-in and roles
 - [ ] Phase 1.4: New matter wizard, registry, matter detail
 - [ ] Phase 1.5: Document uploads with versions, publish flow
 - [ ] Phase 1.6: Public Portal

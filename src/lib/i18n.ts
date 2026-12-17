@@ -13,7 +13,7 @@ const en = {
     nav: {
       home: "Home",
       browse: "Browse",
-      categories: "Categories",
+      categories: "Subjects",
       about: "About",
     },
     tagline: "Ordinances, resolutions and other public records of the Sangguniang Bayan",

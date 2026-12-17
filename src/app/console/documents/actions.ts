@@ -1,8 +1,9 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { PUBLIC_DOCS_TAG } from "@/lib/public-docs";
 import { CONSOLE_ROLES, getCurrentUser } from "@/lib/auth";
 import {
   documentFileName, documentId, internalPath, isDocumentType, type DocumentType,
@@ -197,6 +198,8 @@ export async function publishDocument(_prev: { error?: string }, form: FormData)
   }
 
   revalidatePath("/console/documents");
+  // The Public Portal caches its pages; show the change there straight away.
+  updateTag(PUBLIC_DOCS_TAG);
   revalidatePath("/", "layout");
   redirect(`/console/documents?published=${encodeURIComponent(docId ?? meta.title)}`);
 }
@@ -218,5 +221,7 @@ export async function unpublishDocument(form: FormData): Promise<void> {
   if (!error) await supabase.storage.from("public-docs").remove([doc.public_file_path]);
 
   revalidatePath("/console/documents");
+  // The Public Portal caches its pages; show the change there straight away.
+  updateTag(PUBLIC_DOCS_TAG);
   revalidatePath("/", "layout");
 }

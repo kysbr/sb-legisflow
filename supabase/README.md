@@ -9,6 +9,7 @@ The migrations in [`migrations/`](migrations/) build the whole Master Legislativ
 | `…0300_security.sql` | Row-level security: who can read and change what |
 | `…0400_reference_data.sql` | Matter type codes and the 17 subject categories |
 | `20261216000100_explicit_grants.sql` | Grants for the service role and the security helper functions. Newer Supabase projects don't grant these automatically |
+| `20261217000100_register_matter.sql` | `register_matter()`, which saves a wizard registration in one transaction (matter, LTN, routing slips, status), and in-app notices for new referrals |
 
 ## How the rules are enforced
 

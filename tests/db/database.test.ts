@@ -283,20 +283,20 @@ describe("documents and publishing", () => {
   });
 
   test("the public sees nothing until the admin publishes, then only the final", async () => {
-    const visible = () => db.as<{ id: string }>(anon, `select id from public.documents`);
+    const visible = () => db.as<{ id: string }>(anon, `select id from public.public_documents`);
     assert.deepEqual(await visible(), []);
 
     await publish(ids.admin, finalId);
     assert.deepEqual((await visible()).map((d) => d.id), [finalId]);
 
-    const [doc] = await db.as<{ published_by: string }>(anon, `select published_by from public.documents where id = $1`, [finalId]);
+    const [doc] = await db.as<{ published_by: string }>(user(ids.admin), `select published_by from public.documents where id = $1`, [finalId]);
     assert.equal(doc.published_by, ids.admin);
   });
 
   test("full-text search finds published documents by keyword", async () => {
     const rows = await db.as<{ id: string }>(
       anon,
-      `select id from public.documents where search @@ websearch_to_tsquery('simple', 'waste')`,
+      `select id from public.public_documents where search @@ websearch_to_tsquery('simple', 'waste')`,
     );
     assert.deepEqual(rows.map((r) => r.id), [finalId]);
   });
@@ -688,7 +688,76 @@ describe("publishing rules", () => {
       /locked/,
     );
     await db.as(user(ids.admin), `update public.documents set published_at = null, published_by = null, public_file_path = null where id = $1`, [docId]);
-    const [d] = await db.as<{ published_at: string | null }>(anon, `select published_at from public.documents where id = $1`, [docId]).catch(() => [{ published_at: null }]);
-    assert.equal(d?.published_at ?? null, null);
+    const rows = await db.as(anon, `select id from public.public_documents where id = $1`, [docId]);
+    assert.deepEqual(rows, []);
+  });
+});
+
+describe("public portal", () => {
+  let ordId: string;
+  let amendId: string;
+  let resId: string;
+  const QC = JSON.stringify({ correct_final: true, complete: true, signed_attested: true, metadata_complete: true });
+
+  async function published(fields: Record<string, unknown>) {
+    const base = {
+      title: "Untitled", doc_type: "ordinance", is_final: true, access_level: "public", file_path: "f.pdf",
+      number: "1", series_year: 2025, date_approved: "2025-01-10", ...fields,
+    };
+    const cols = Object.keys(base);
+    const [{ id }] = await db.as<{ id: string }>(user(ids.admin),
+      `insert into public.documents (${cols.join(", ")}) values (${cols.map((_, i) => `$${i + 1}`).join(", ")}) returning id`,
+      Object.values(base));
+    await db.as(user(ids.admin),
+      `update public.documents set published_at = now(), qc_checklist = $2, public_file_path = $3 where id = $1`,
+      [id, QC, `2025/${id}.pdf`]);
+    return id;
+  }
+
+  before(async () => {
+    ordId = await published({ doc_id: "ORD-2025-001", title: "Curfew ordinance" });
+    resId = await published({ doc_id: "RES-2025-001", title: "Resolution of thanks", doc_type: "resolution" });
+    amendId = await published({
+      doc_id: "ORD-2025-002", title: "Amending the curfew ordinance", supersedes_document_id: ordId, relation: "amends",
+    });
+  });
+
+  const status = async (id: string) =>
+    (await db.as<{ legal_status: string }>(anon, `select legal_status from public.public_documents where id = $1`, [id]))[0]?.legal_status;
+
+  test("each published document has a legal status", async () => {
+    assert.equal(await status(ordId), "amended");
+    assert.equal(await status(amendId), "enacted");
+    assert.equal(await status(resId), "approved");
+  });
+
+  test("a repeal outranks an amendment", async () => {
+    await published({ doc_id: "ORD-2025-003", title: "Repealing the curfew ordinance", supersedes_document_id: ordId, relation: "repeals" });
+    assert.equal(await status(ordId), "repealed");
+  });
+
+  test("an unpublished amendment does not change the status", async () => {
+    await db.as(user(ids.admin),
+      `insert into public.documents (title, doc_type, is_final, access_level, supersedes_document_id, relation)
+       values ('Draft amendment', 'ordinance', true, 'public', $1, 'amends')`, [resId]);
+    assert.equal(await status(resId), "approved");
+  });
+
+  test("the public cannot read internal document columns", async () => {
+    for (const col of ["file_path", "uploaded_by", "qc_checklist", "matter_id", "published_by", "*"]) {
+      await assert.rejects(db.as(anon, `select ${col} from public.documents`), /permission denied/, col);
+    }
+    await assert.rejects(db.as(anon, `select file_path from public.public_documents`), /does not exist/);
+  });
+
+  test("signed-in users see only public documents through the view", async () => {
+    const rows = await db.as<{ id: string }>(user(ids.admin), `select id from public.public_documents where title = 'Draft amendment'`);
+    assert.deepEqual(rows, []);
+  });
+
+  test("the public sees active officials' names and positions, nothing else", async () => {
+    const rows = await db.as<{ name: string }>(anon, `select name from public.users order by name`);
+    assert.deepEqual(rows.map((r) => r.name), ["Chair Laws", "Member Agri", "Member Other", "Vice Mayor"]);
+    await assert.rejects(db.as(anon, `select email from public.users`), /permission denied/);
   });
 });

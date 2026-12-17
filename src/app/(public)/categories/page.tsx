@@ -1,13 +1,43 @@
 import type { Metadata } from "next";
-import { Placeholder } from "@/components/placeholder";
+import Link from "next/link";
+import { getPublicIndex } from "@/lib/public-docs";
 
-export const metadata: Metadata = { title: "Categories" };
+export const metadata: Metadata = {
+  title: "Subjects",
+  description: "Browse the published ordinances and resolutions of the Sangguniang Bayan of Del Gallego by subject.",
+};
 
-export default function CategoriesPage() {
+export default async function CategoriesPage() {
+  const { categories } = await getPublicIndex();
+
   return (
-    <Placeholder
-      title="Categories"
-      description="Browse public documents by subject area, from Environment to Senior Citizens/PWD."
-    />
+    <div className="space-y-6">
+      <div className="space-y-1">
+        <h1 className="text-2xl font-semibold tracking-tight">Browse by subject</h1>
+        <p className="text-muted-foreground">Every published document is filed under one subject area.</p>
+      </div>
+      <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        {categories.map((c) =>
+          c.count > 0 ? (
+            <li key={c.code}>
+              <Link
+                href={`/browse?category=${c.code}`}
+                className="flex h-full items-center justify-between gap-3 rounded-lg border bg-card p-4 font-medium hover:bg-muted"
+              >
+                {c.name}
+                <span className="text-sm text-muted-foreground">
+                  {c.count} {c.count === 1 ? "document" : "documents"}
+                </span>
+              </Link>
+            </li>
+          ) : (
+            <li key={c.code} className="flex items-center justify-between gap-3 rounded-lg border border-dashed p-4 text-muted-foreground">
+              {c.name}
+              <span className="text-sm">None yet</span>
+            </li>
+          ),
+        )}
+      </ul>
+    </div>
   );
 }

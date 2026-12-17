@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { NavLink } from "@/components/nav-link";
 import { Seal } from "@/components/seal";
 import { t } from "@/lib/i18n";
@@ -27,17 +28,10 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
             </span>
           </Link>
           <nav aria-label="Main" className="-mx-1 flex gap-1 overflow-x-auto">
-            {nav.map((item) => (
-              <NavLink
-                key={item.href}
-                href={item.href}
-                exact={item.exact}
-                className="rounded-md px-3 py-2 text-sm font-medium whitespace-nowrap hover:bg-white/10"
-                activeClassName="bg-white/15 underline underline-offset-4"
-              >
-                {item.label}
-              </NavLink>
-            ))}
+            {/* The highlight needs the current URL; plain links show until it is known. */}
+            <Suspense fallback={<NavItems highlight={false} />}>
+              <NavItems highlight />
+            </Suspense>
           </nav>
         </div>
       </header>
@@ -63,5 +57,26 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
         </div>
       </footer>
     </>
+  );
+}
+
+function NavItems({ highlight }: { highlight: boolean }) {
+  const className = "rounded-md px-3 py-2 text-sm font-medium whitespace-nowrap hover:bg-white/10";
+  return nav.map((item) =>
+    highlight ? (
+      <NavLink
+        key={item.href}
+        href={item.href}
+        exact={item.exact}
+        className={className}
+        activeClassName="bg-white/15 underline underline-offset-4"
+      >
+        {item.label}
+      </NavLink>
+    ) : (
+      <Link key={item.href} href={item.href} className={className}>
+        {item.label}
+      </Link>
+    ),
   );
 }

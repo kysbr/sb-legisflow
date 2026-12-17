@@ -10,6 +10,7 @@ The migrations in [`migrations/`](migrations/) build the whole Master Legislativ
 | `…0400_reference_data.sql` | Matter type codes and the 17 subject categories |
 | `20261216000100_explicit_grants.sql` | Grants for the service role and the security helper functions. Newer Supabase projects don't grant these automatically |
 | `20261217000100_register_matter.sql` | `register_matter()`, which saves a wizard registration in one transaction (matter, LTN, routing slips, status), and in-app notices for new referrals |
+| `20261218000100_documents_storage.sql` | The `internal-docs` (private) and `public-docs` (public) buckets, file access rules, and the stricter publish guard (public copy and complete metadata required) |
 
 ## How the rules are enforced
 
@@ -21,6 +22,7 @@ The migrations in [`migrations/`](migrations/) build the whole Master Legislativ
 | Only the Secretary publishes | `documents_guard` requires the admin role, a final file with access level Public, and all four QC items ticked |
 | A published file can't be swapped | `documents_guard` locks the file, finality and access level until the document is unpublished |
 | Audit log can't be edited | Triggers refuse UPDATE, DELETE and TRUNCATE on `audit_log` and `status_history`, even for the database owner |
+| Files follow their document | A file in `internal-docs` can be read only by people who can read its document row. Only the admin can write to or delete from `public-docs` |
 | Public sees only published finals | Anonymous visitors can read `documents` only where `is_final`, `access_level = 'public'` and `published_at` is set. They can't read matters at all |
 | Restricted means named users only | Only the admin and users listed in `access_grants` can read restricted matters and documents |
 | Members respond, never change status | Members can't update matters. They use `acknowledge_routing(id)` and `respond_to_invite(id, response)` |

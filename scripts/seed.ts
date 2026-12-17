@@ -1,7 +1,7 @@
 /**
  * Loads sample data into the Supabase project in .env.local:
  * 9 sample accounts, 6 committees, 8 matters, 3 published ordinances,
- * 2 upcoming hearings with invites.
+ * 2 upcoming hearings with invites, and sample PDF files in storage.
  *
  *   npm run seed
  *
@@ -11,6 +11,7 @@
  * All names are fictional; replace the sample accounts before real use.
  */
 import { createClient } from "@supabase/supabase-js";
+import { PDFDocument, StandardFonts, degrees, rgb } from "pdf-lib";
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -250,14 +251,14 @@ async function seedRegistry(ids: Record<Key, string>, c: Record<string, string>)
 async function seedPublishedOrdinances(ids: Record<Key, string>, c: Record<string, string>) {
   // Published ordinances for the public site. The PDF files are uploaded in the documents step.
   const QC = { correct_final: true, complete: true, signed_attested: true, metadata_complete: true };
-  const published = { is_final: true, access_level: "public", doc_type: "ordinance", series_year: 2026, qc_checklist: QC, uploaded_by: ids.secretary, published_by: ids.secretary };
+  // Inserted unpublished; seedFiles() attaches the PDFs and publishes them.
+  const published = { is_final: true, access_level: "public", doc_type: "ordinance", series_year: 2026, qc_checklist: QC, uploaded_by: ids.secretary };
   const litter = check(
     await db.from("documents").insert({
       ...published, doc_id: "ORD-2026-003", number: "3", title: "An Ordinance Prohibiting Littering in Public Places",
       committee_id: c["Environment"], subject_category: "environment", keywords: ["littering", "waste", "fines", "cleanliness"],
       summary: "Prohibits littering in streets, plazas, rivers and other public places, and sets fines and community service for violators.",
       date_approved: "2026-03-15", file_path: "sample/ORD-2026-003_FINAL_APPROVED.pdf", file_name: "ORD-2026-003_FINAL_APPROVED.pdf",
-      published_at: "2026-03-20T10:00:00+08:00",
     }).select("id").single(),
     "Ordinance No. 3",
   );
@@ -268,19 +269,18 @@ async function seedPublishedOrdinances(ids: Record<Key, string>, c: Record<strin
         committee_id: c["Trade and Industry"], subject_category: "market", keywords: ["market", "stalls", "vendors", "fees"],
         summary: "Rules for the public market: stall leasing, vendor permits, sanitation and market fees.",
         date_approved: "2026-06-10", file_path: "sample/ORD-2026-007_FINAL_APPROVED.pdf", file_name: "ORD-2026-007_FINAL_APPROVED.pdf",
-        published_at: "2026-06-15T10:00:00+08:00",
       },
       {
         ...published, doc_id: "ORD-2026-011", number: "11", title: "An Ordinance Amending Ordinance No. 3, s. 2026 to Increase Fines for Littering",
         committee_id: c["Environment"], subject_category: "environment", keywords: ["littering", "fines", "amendment"],
         summary: "Raises the fines under the anti-littering ordinance and adds a first-offense seminar.",
         date_approved: "2026-10-20", file_path: "sample/ORD-2026-011_FINAL_APPROVED.pdf", file_name: "ORD-2026-011_FINAL_APPROVED.pdf",
-        published_at: "2026-10-26T10:00:00+08:00", supersedes_document_id: litter.id, relation: "amends",
+        supersedes_document_id: litter.id, relation: "amends",
       },
     ], { defaultToNull: false }),
     "Ordinances No. 7 and 11",
   );
-  console.log("  3 published ordinances (No. 11 amends No. 3)");
+  console.log("  3 sample ordinances (No. 11 amends No. 3)");
 }
 
 async function seedHearings(
@@ -343,4 +343,128 @@ console.log("Committees");
 const committees = await upsertCommittees(ids);
 console.log("Registry");
 await seedRegistry(ids, committees);
+console.log("Files");
+await seedFiles();
 console.log("✔ Done");
+
+// ---------------------------------------------------------------------------
+// Sample PDF files
+// ---------------------------------------------------------------------------
+
+/** A one-page PDF that looks like an SB document and is plainly marked as a sample. */
+async function samplePdf(heading: string, title: string, body: string): Promise<Uint8Array> {
+  const pdf = await PDFDocument.create();
+  pdf.setTitle(title);
+  pdf.setSubject("Sample document for testing SB LegisFlow 360. Not an official record.");
+  const page = pdf.addPage([612, 936]); // 8.5 x 13 in, the long bond paper used in LGU offices
+  const regular = await pdf.embedFont(StandardFonts.TimesRoman);
+  const bold = await pdf.embedFont(StandardFonts.TimesRomanBold);
+  const { width } = page.getSize();
+  const center = (text: string, y: number, size: number, font = regular) =>
+    page.drawText(text, { x: (width - font.widthOfTextAtSize(text, size)) / 2, y, size, font });
+
+  center("Republic of the Philippines", 870, 11);
+  center("Province of Camarines Sur", 855, 11);
+  center("MUNICIPALITY OF DEL GALLEGO", 840, 12, bold);
+  center("OFFICE OF THE SANGGUNIANG BAYAN", 822, 12, bold);
+  center(heading, 780, 14, bold);
+
+  let y = 745;
+  for (const line of wrap(title.toUpperCase(), bold, 12, width - 144)) {
+    center(line, y, 12, bold);
+    y -= 17;
+  }
+  y -= 18;
+  for (const line of wrap(body, regular, 12, width - 144)) {
+    page.drawText(line, { x: 72, y, size: 12, font: regular });
+    y -= 17;
+  }
+  page.drawText("SAMPLE", {
+    x: 120, y: 300, size: 120, font: bold, rotate: degrees(35), color: rgb(0.85, 0.85, 0.85), opacity: 0.6,
+  });
+  center("Sample document for testing SB LegisFlow 360. Not an official record.", 60, 9);
+  return pdf.save();
+
+  function wrap(text: string, font: typeof regular, size: number, max: number): string[] {
+    const lines: string[] = [];
+    let line = "";
+    for (const word of text.split(/\s+/)) {
+      const next = line ? `${line} ${word}` : word;
+      if (font.widthOfTextAtSize(next, size) > max && line) {
+        lines.push(line);
+        line = word;
+      } else line = next;
+    }
+    if (line) lines.push(line);
+    return lines;
+  }
+}
+
+async function put(bucket: string, path: string, bytes: Uint8Array) {
+  check(
+    await db.storage.from(bucket).upload(path, bytes, { contentType: "application/pdf", upsert: true }),
+    `Upload ${bucket}/${path}`,
+  );
+}
+
+async function seedFiles() {
+  // Sample ordinances: an internal original plus the public copy, then publish.
+  const PUBLISHED_ON: Record<string, string> = {
+    "ORD-2026-003": "2026-03-20T10:00:00+08:00",
+    "ORD-2026-007": "2026-06-15T10:00:00+08:00",
+    "ORD-2026-011": "2026-10-26T10:00:00+08:00",
+  };
+  const { data: secretary } = await db.from("users").select("id").eq("email", `secretary@${DOMAIN}`).single();
+  const { data: legacy } = await db
+    .from("documents")
+    .select("id, doc_id, title, number, series_year, summary, published_at, published_by")
+    .is("matter_id", null)
+    .in("doc_id", Object.keys(PUBLISHED_ON))
+    .is("public_file_path", null);
+  for (const d of legacy ?? []) {
+    const fileName = `${d.doc_id}_FINAL_APPROVED.pdf`;
+    const internal = `legacy/${fileName}`;
+    const publicPath = `${d.series_year}/${d.doc_id}-${String(d.id).slice(0, 8)}.pdf`;
+    const bytes = await samplePdf(`ORDINANCE NO. ${d.number}, Series of ${d.series_year}`, d.title, d.summary ?? "");
+    await put("internal-docs", internal, bytes);
+    await put("public-docs", publicPath, bytes);
+    // A published file is locked, so take it down first if an older seed published it.
+    if (d.published_at) {
+      check(await db.from("documents").update({ published_at: null, published_by: null }).eq("id", d.id), `Unlock ${d.doc_id}`);
+    }
+    check(
+      await db.from("documents").update({
+        file_path: internal, file_name: fileName, public_file_path: publicPath,
+        published_at: d.published_at ?? PUBLISHED_ON[d.doc_id], published_by: d.published_by ?? secretary?.id,
+      }).eq("id", d.id),
+      `Publish ${d.doc_id}`,
+    );
+    console.log(`  ${d.doc_id}: internal original and public copy, published`);
+  }
+
+  // Two draft versions for the single-use plastics ordinance.
+  const { data: plastics } = await db
+    .from("matters").select("id, ltn, subject, summary").eq("subject", "Proposed ordinance regulating single-use plastics").maybeSingle();
+  if (!plastics) return;
+  if (!(await isEmptyFor("documents", "matter_id", plastics.id))) return;
+  for (const version of [1, 2]) {
+    const fileName = `${plastics.ltn}_DRAFT_v${String(version).padStart(2, "0")}.pdf`;
+    const path = `${plastics.id}/${fileName}`;
+    await put("internal-docs", path, await samplePdf(`PROPOSED ORDINANCE · DRAFT ${version}`, plastics.subject, plastics.summary ?? ""));
+    check(
+      await db.from("documents").insert({
+        matter_id: plastics.id, title: plastics.subject, doc_type: "ordinance", version, is_final: false,
+        access_level: "internal", file_path: path, file_name: fileName, uploaded_by: secretary?.id,
+      }),
+      `Draft ${fileName}`,
+    );
+    console.log(`  ${fileName}`);
+  }
+}
+
+async function isEmptyFor(table: string, column: string, value: string): Promise<boolean> {
+  const { count, error } = await db.from(table).select("*", { count: "exact", head: true }).eq(column, value);
+  if (error) fail(`Count ${table}: ${error.message}`);
+  if (count) console.log(`  ${table} for this matter: already has ${count}, skipped`);
+  return !count;
+}

@@ -57,7 +57,7 @@ The build follows the plan in phases, one small pull request at a time.
 - [x] Phase 1.2: Database schema, LTN generator, row-level security, audit log
 - [x] Phase 1.3: Seed data, sign-in and roles
 - [x] Phase 1.4: New matter wizard, registry, matter detail
-- [ ] Phase 1.5: Document uploads with versions, publish flow
+- [x] Phase 1.5: Document uploads with versions, publish flow
 - [ ] Phase 1.6: Public Portal
 - [ ] Phase 2: Scheduling, invites and the Members Portal
 - [ ] Phase 3: Actions, deadlines, flags, dashboards and reminders

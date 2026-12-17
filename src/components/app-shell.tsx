@@ -27,7 +27,7 @@ export function AppShell({
 }) {
   return (
     <div className="flex min-h-full flex-1 flex-col md:flex-row">
-      <aside className="flex flex-col bg-sidebar text-sidebar-foreground md:sticky md:top-0 md:h-screen md:w-64 md:shrink-0">
+      <aside className="flex flex-col bg-sidebar print:hidden text-sidebar-foreground md:sticky md:top-0 md:h-screen md:w-64 md:shrink-0">
         <div className="flex items-center gap-3 border-b border-sidebar-border px-4 py-3">
           <Seal className="size-9" />
           <Link href="/" className="leading-tight">

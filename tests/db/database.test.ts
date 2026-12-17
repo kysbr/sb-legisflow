@@ -256,15 +256,19 @@ describe("documents and publishing", () => {
     [{ id: finalId }] = await db.as<{ id: string }>(
       user(ids.staff),
       `insert into public.documents (matter_id, title, doc_type, is_final, access_level, file_path,
-         number, series_year, subject_category, keywords, summary)
+         number, series_year, subject_category, keywords, summary, date_approved)
        values ($1, 'Anti-Littering Ordinance', 'ordinance', true, 'public', 'public-docs/x_FINAL_APPROVED.pdf',
-         '12', 2026, 'environment', '{litter,waste}', 'Prohibits littering in public places') returning id`,
+         '12', 2026, 'environment', '{litter,waste}', 'Prohibits littering in public places', '2026-03-15') returning id`,
       [matterId],
     );
   });
 
   const publish = (by: string, id: string, qc: object = QC_OK) =>
-    db.as(user(by), `update public.documents set published_at = now(), qc_checklist = $2 where id = $1`, [id, qc]);
+    db.as(
+      user(by),
+      `update public.documents set published_at = now(), qc_checklist = $2, public_file_path = 'ord-12/' || $1 || '.pdf' where id = $1`,
+      [id, qc],
+    );
 
   test("staff cannot publish", async () => {
     await assert.rejects(publish(ids.staff, finalId), /Only the SB Secretary/);
@@ -595,5 +599,96 @@ describe("register_matter (New Matter wizard)", () => {
     );
     const after = await db.as<{ n: number }>("postgres", `select count(*)::int as n from public.matters`);
     assert.equal(after[0].n, before[0].n);
+  });
+});
+
+describe("file storage", () => {
+  let matterId: string;
+  let restrictedMatter: string;
+  const put = (who: ReturnType<typeof user>, bucket: string, name: string) =>
+    db.as(who, `insert into storage.objects (bucket_id, name) values ($1, $2) returning id`, [bucket, name]);
+  const canRead = async (who: ReturnType<typeof user> | typeof anon, name: string) =>
+    (await db.as(who, `select id from storage.objects where bucket_id = 'internal-docs' and name = $1`, [name])).length === 1;
+
+  before(async () => {
+    ({ id: matterId } = await registerMatter(ids.admin, { type: "ORD", subject: "Storage test", source: "x" }));
+    ({ id: restrictedMatter } = await registerMatter(ids.admin, {
+      type: "COM", subject: "Restricted storage test", source: "x", access_level: "restricted",
+    }));
+  });
+
+  test("the two buckets exist, and only public-docs is public", async () => {
+    const rows = await db.as<{ id: string; public: boolean }>("postgres", `select id, public from storage.buckets order by id`);
+    assert.deepEqual(rows, [{ id: "internal-docs", public: false }, { id: "public-docs", public: true }]);
+  });
+
+  test("staff upload into a matter's folder; members cannot upload", async () => {
+    await put(user(ids.staff), "internal-docs", `${matterId}/LTN_DRAFT_v01.pdf`);
+    await assert.rejects(put(user(ids.member), "internal-docs", `${matterId}/x.pdf`), /row-level security/);
+    await assert.rejects(put(user(ids.staff), "internal-docs", `not-a-matter/x.pdf`), /uuid|row-level security/);
+  });
+
+  test("a file is readable only by people who may read its document", async () => {
+    const internal = `${matterId}/LTN_DRAFT_v01.pdf`;
+    const secret = `${restrictedMatter}/LTN_DRAFT_v01.pdf`;
+    await put(user(ids.admin), "internal-docs", secret);
+    await db.as(user(ids.admin),
+      `insert into public.documents (matter_id, title, doc_type, file_path, access_level) values
+       ($1, 'Draft', 'ordinance', $2, 'internal'), ($3, 'Secret', 'other', $4, 'restricted')`,
+      [matterId, internal, restrictedMatter, secret]);
+
+    assert.equal(await canRead(user(ids.member), internal), true);
+    assert.equal(await canRead(user(ids.member), secret), false);
+    assert.equal(await canRead(user(ids.staff), secret), false);
+    assert.equal(await canRead(user(ids.admin), secret), true);
+    assert.equal(await canRead(anon, internal), false);
+  });
+
+  test("only the SB Secretary writes to public-docs", async () => {
+    await assert.rejects(put(user(ids.staff), "public-docs", "x.pdf"), /row-level security/);
+    await assert.rejects(put(user(ids.member), "public-docs", "x.pdf"), /row-level security/);
+    await put(user(ids.admin), "public-docs", "ord-1/x.pdf");
+  });
+});
+
+describe("publishing rules", () => {
+  let docId: string;
+  before(async () => {
+    const m = await registerMatter(ids.admin, { type: "RES", subject: "Publish rules", source: "x" });
+    [{ id: docId }] = await db.as<{ id: string }>(user(ids.admin),
+      `insert into public.documents (matter_id, title, doc_type, is_final, access_level, file_path, number, series_year)
+       values ($1, 'Resolution', 'resolution', true, 'public', 'f.pdf', '5', 2026) returning id`, [m.id]);
+  });
+  const QC = JSON.stringify({ correct_final: true, complete: true, signed_attested: true, metadata_complete: true });
+
+  test("needs the public copy and the date approved", async () => {
+    await assert.rejects(
+      db.as(user(ids.admin), `update public.documents set published_at = now(), qc_checklist = $2, date_approved = '2026-05-01' where id = $1`, [docId, QC]),
+      /public bucket/,
+    );
+    await assert.rejects(
+      db.as(user(ids.admin), `update public.documents set published_at = now(), qc_checklist = $2, public_file_path = 'r5.pdf' where id = $1`, [docId, QC]),
+      /date approved/,
+    );
+  });
+
+  test("staff cannot point a document at a public copy", async () => {
+    await assert.rejects(
+      db.as(user(ids.staff), `update public.documents set public_file_path = 'r5.pdf' where id = $1`, [docId]),
+      /Only the SB Secretary/,
+    );
+  });
+
+  test("publishes with everything in place, then locks the public copy; unpublishing clears it", async () => {
+    await db.as(user(ids.admin),
+      `update public.documents set published_at = now(), qc_checklist = $2, public_file_path = 'r5.pdf', date_approved = '2026-05-01' where id = $1`,
+      [docId, QC]);
+    await assert.rejects(
+      db.as(user(ids.admin), `update public.documents set public_file_path = 'other.pdf' where id = $1`, [docId]),
+      /locked/,
+    );
+    await db.as(user(ids.admin), `update public.documents set published_at = null, published_by = null, public_file_path = null where id = $1`, [docId]);
+    const [d] = await db.as<{ published_at: string | null }>(anon, `select published_at from public.documents where id = $1`, [docId]).catch(() => [{ published_at: null }]);
+    assert.equal(d?.published_at ?? null, null);
   });
 });

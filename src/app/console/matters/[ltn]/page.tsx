@@ -15,6 +15,8 @@ import { STATUS } from "@/lib/status";
 import { ACCESS_LEVELS, COMPLETENESS, PRIORITIES, REQUIRED_ACTIONS } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { ChangeStatusForm, CommentForm, TrackingForm } from "./forms";
+import { UploadForm } from "./upload-form";
+import { documentTypeLabel, versionLabel } from "@/lib/document-names";
 
 export async function generateMetadata({ params }: PageProps<"/console/matters/[ltn]">): Promise<Metadata> {
   return { title: (await params).ltn };
@@ -155,16 +157,29 @@ async function MatterDetailView({ params }: { params: PageProps<"/console/matter
 
           <Section title="Documents">
             {detail.documents.length === 0 ? (
-              <Empty>No files yet. Uploading files and versions comes with the documents step.</Empty>
+              <Empty>No files yet.</Empty>
             ) : (
               <ul className="divide-y">
                 {detail.documents.map((d) => (
-                  <li key={d.id} className="py-2">
-                    <p className="font-medium">{d.title}</p>
-                    <p className="text-sm text-muted-foreground">
-                      {d.is_final ? "FINAL_APPROVED" : `DRAFT_v${String(d.version).padStart(2, "0")}`} · {d.access_level} ·
-                      uploaded {formatDate(d.uploaded_at)}{d.published_at && ` · published ${formatDate(d.published_at)}`}
-                    </p>
+                  <li key={d.id} className="flex flex-wrap items-start justify-between gap-2 py-2">
+                    <div className="min-w-0">
+                      <p className="font-medium">{d.title}</p>
+                      <p className="text-sm text-muted-foreground">
+                        <span className="font-mono text-xs">{d.file_name ?? versionLabel(d.is_final, d.version)}</span> ·{" "}
+                        {documentTypeLabel(d.doc_type)} · {d.access_level} · uploaded {formatDate(d.uploaded_at)}
+                      </p>
+                      {d.published_at && (
+                        <p className="text-sm font-medium text-emerald-800">On the public site since {formatDate(d.published_at)}</p>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-3 text-sm">
+                      <a href={`/console/documents/${d.id}/file`} target="_blank" rel="noopener" className="underline underline-offset-4">Open</a>
+                      {d.is_final && !d.published_at && user.role === "admin" && (
+                        <Link href={`/console/documents/${d.id}/publish`} className="font-medium text-primary underline underline-offset-4">
+                          Publish…
+                        </Link>
+                      )}
+                    </div>
                   </li>
                 ))}
               </ul>
@@ -270,10 +285,11 @@ async function MatterDetailView({ params }: { params: PageProps<"/console/matter
               assigned staff member can change it.
             </p>
           )}
+          <Section title="Upload file or new version">
+            <UploadForm matterId={m.id} matterType={m.type} subject={m.subject} />
+          </Section>
           <Section title="Coming in later steps">
             <ul className="list-inside list-disc text-sm text-muted-foreground">
-              <li>Upload file or new version</li>
-              <li>Publish</li>
               <li>Schedule hearing</li>
               <li>Add action</li>
             </ul>

@@ -511,3 +511,89 @@ describe("service role (server-side scripts)", () => {
     assert.equal(m.created_by, null);
   });
 });
+
+describe("register_matter (New Matter wizard)", () => {
+  const complete = {
+    complete: true, signed: true, attachments: true, dated: true, source_identified: true, readable: true,
+  };
+  const register = (by: string, p: Record<string, unknown>) =>
+    db.as<{ m: { id: string; ltn: string; status_code: string } }>(
+      user(by),
+      `select to_jsonb(public.register_matter($1::jsonb)) as m`,
+      [JSON.stringify(p)],
+    ).then((rows) => rows[0].m);
+
+  test("a complete matter gets its LTN, routing slips, Referred status and notices", async () => {
+    const m = await register(ids.staff, {
+      type: "BO", origin_barangay_code: "MAG2", subject: "Wizard test", source: "Barangay Magais II",
+      completeness: complete, lead_committee_id: lawsCommittee, co_committee_ids: [agriCommittee, lawsCommittee],
+      required_action: "review", target_date: "2027-02-01", responsible_user_id: ids.chair,
+    });
+    assert.match(m.ltn, /^LTN-\d{4}-BO-MAG2-\d{3}$/);
+    assert.equal(m.status_code, "REF");
+
+    const routings = await db.as<{ routed_to_committee_id: string; routed_by: string }>(
+      user(ids.admin), `select routed_to_committee_id, routed_by from public.routings where matter_id = $1`, [m.id],
+    );
+    assert.deepEqual(
+      routings.map((r) => r.routed_to_committee_id).sort(),
+      [lawsCommittee, agriCommittee].sort(),
+      "lead plus co-referral, with the lead not repeated",
+    );
+    assert.ok(routings.every((r) => r.routed_by === ids.staff));
+
+    const history = await db.as<{ to_code: string; note: string | null }>(
+      user(ids.admin), `select to_code, note from public.status_history where matter_id = $1 order by id`, [m.id],
+    );
+    assert.deepEqual(history.map((h) => h.to_code), ["REC", "REF"]);
+    assert.match(history[1].note ?? "", /Routed to Agriculture, Laws and Ordinances/);
+
+    const notices = await db.as<{ user_id: string }>(
+      "postgres", `select user_id from public.notifications where matter_id = $1 and type = 'new_referral'`, [m.id],
+    );
+    assert.deepEqual(notices.map((n) => n.user_id).sort(), [ids.chair, ids.member].sort());
+    const mine = await db.as(user(ids.member), `select id from public.notifications where matter_id = $1`, [m.id]);
+    assert.equal(mine.length, 1, "a member sees only their own notice");
+  });
+
+  test("an incomplete matter is Returned for Completion with the missing items, and not routed", async () => {
+    const m = await register(ids.admin, {
+      type: "COR", subject: "Incomplete letter", source: "DILG",
+      completeness: { ...complete, signed: false }, missing_items: "Unsigned cover letter",
+      lead_committee_id: lawsCommittee,
+    });
+    assert.equal(m.status_code, "RTR");
+    const routings = await db.as(user(ids.admin), `select id from public.routings where matter_id = $1`, [m.id]);
+    assert.equal(routings.length, 0);
+    const [h] = await db.as<{ note: string }>(
+      user(ids.admin), `select note from public.status_history where matter_id = $1 and to_code = 'RTR'`, [m.id],
+    );
+    assert.equal(h.note, "Returned for completion. Missing: Unsigned cover letter");
+  });
+
+  test("an incomplete matter needs a note of what is missing", async () => {
+    await assert.rejects(
+      register(ids.admin, { type: "COR", subject: "x", source: "y", completeness: {} }),
+      /Note what is missing/,
+    );
+  });
+
+  test("a complete matter with no committee stays Received", async () => {
+    const m = await register(ids.admin, { type: "REQ", subject: "Walk-in request", source: "Resident", completeness: complete });
+    assert.equal(m.status_code, "REC");
+  });
+
+  test("members cannot register, and a failed registration saves nothing", async () => {
+    await assert.rejects(
+      register(ids.member, { type: "ORD", subject: "x", source: "y", completeness: complete }),
+      /Only the SB Secretary/,
+    );
+    const before = await db.as<{ n: number }>("postgres", `select count(*)::int as n from public.matters`);
+    await assert.rejects(
+      register(ids.admin, { type: "BO", subject: "No origin", source: "y", completeness: complete, lead_committee_id: lawsCommittee }),
+      /needs an origin barangay/,
+    );
+    const after = await db.as<{ n: number }>("postgres", `select count(*)::int as n from public.matters`);
+    assert.equal(after[0].n, before[0].n);
+  });
+});

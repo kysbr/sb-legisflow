@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { MapStory, type StoryStep } from "@/components/map-story";
+import { MapStory } from "@/components/map-story";
 import { DocList, EmptyNote, SearchBox } from "@/components/public-docs";
 import { getPublicIndex, getRecentDocs, PUBLIC_TYPES } from "@/lib/public-docs";
 import { OFFICE } from "@/lib/office";
@@ -9,61 +9,48 @@ export default async function PublicHome() {
   const [recent, index] = await Promise.all([getRecentDocs(6), getPublicIndex()]);
   const subjects = index.categories.filter((c) => c.count > 0);
 
-  const steps: StoryStep[] = [
-    {
-      stop: "ph",
-      content: (
-        <div className="space-y-5">
-          <h1 className="text-3xl leading-tight font-semibold text-navy sm:text-5xl">
-            {t.org.body} ng Del Gallego
-          </h1>
-          <p className="text-lg text-muted-foreground">{t.public.tagline}, Del Gallego, Camarines Sur.</p>
-          <SearchBox />
-          <ul className="flex flex-wrap gap-x-5 gap-y-1 text-sm" aria-label="Browse by type">
-            {PUBLIC_TYPES.map((type) => (
-              <li key={type.value}>
-                <Link href={`/browse?type=${type.value}`} className="font-semibold text-primary underline underline-offset-4 hover:text-navy">
-                  {type.label}
-                </Link>{" "}
-                <span className="font-mono text-muted-foreground">{index.typeCounts[type.value] ?? 0}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ),
-    },
-    {
-      stop: "cs",
-      content: (
-        <Caption title="Camarines Sur, at the Quezon border">
-          Del Gallego is on the western edge of Camarines Sur, next to Quezon province.
-        </Caption>
-      ),
-    },
-    {
-      stop: "dg",
-      content: (
-        <Caption title="32 barangays between the hills and Ragay Gulf">
-          The gold line is the municipal boundary as mapped in OpenStreetMap.
-        </Caption>
-      ),
-    },
-    {
-      stop: "hall",
-      content: (
-        <Caption title="The Municipal Hall, Poblacion">
-          {OFFICE.name}. {OFFICE.hours}. Certified true copies of ordinances and resolutions are issued here.
-        </Caption>
-      ),
-    },
-    {
-      stop: "free",
-      content: (
-        <Caption title="Look around">
-          Drag to move. Right-drag, or use two fingers, to tilt. Tap a barangay for the records that mention it.
-        </Caption>
-      ),
-    },
+  const count = (type: string) => index.typeCounts[type] ?? 0;
+
+  // Five captions, read in order as the map moves from the whole town to the
+  // Municipal Hall. Each one says what the site is for at that step.
+  const steps = [
+    <div key="town" className="space-y-5">
+      <h1 className="text-3xl leading-tight font-semibold text-navy sm:text-5xl">{t.org.body} ng Del Gallego</h1>
+      <p className="text-lg text-muted-foreground">
+        The ordinances and resolutions that govern Del Gallego&apos;s 32 barangays, published for anyone to read.
+      </p>
+      <SearchBox />
+      <ul className="flex flex-wrap gap-x-5 gap-y-1 text-sm" aria-label="Browse by type">
+        {PUBLIC_TYPES.map((type) => (
+          <li key={type.value}>
+            <Link href={`/browse?type=${type.value}`} className="font-semibold text-primary underline underline-offset-4 hover:text-navy">
+              {type.label}
+            </Link>{" "}
+            <span className="font-mono text-muted-foreground">{count(type.value)}</span>
+          </li>
+        ))}
+      </ul>
+    </div>,
+    <Caption key="barangays" title="Rules for every barangay">
+      Municipal ordinances apply across the town. Barangay ordinances come to the Sangguniang Bayan for review, and
+      the reviewed ones are published here too.{" "}
+      <Link href="/browse?type=barangay_ordinance" className="font-semibold text-primary underline underline-offset-4">
+        Barangay ordinances ({count("barangay_ordinance")})
+      </Link>
+    </Caption>,
+    <Caption key="process" title="From proposal to published law">
+      Each measure is filed, referred to a committee, heard, and voted on in session. Enacted ordinances and approved
+      resolutions are then published here, with the full text.
+    </Caption>,
+    <Caption key="hall" title={OFFICE.name}>
+      {OFFICE.address}. {OFFICE.hours}. Certified true copies, which this site does not issue, are requested here.{" "}
+      <Link href="/about" className="font-semibold text-primary underline underline-offset-4">
+        Contact the office
+      </Link>
+    </Caption>,
+    <Caption key="place" title="Find records by place">
+      Drag the map to look around, then tap a barangay, or pick one below, to search the records that mention it.
+    </Caption>,
   ];
 
   return (
@@ -121,6 +108,7 @@ export default async function PublicHome() {
 }
 
 function Caption({ title, children }: { title: string; children: React.ReactNode }) {
+  // Captions over the map: a heading and one short paragraph.
   return (
     <div className="space-y-2">
       <h2 className="text-2xl leading-snug font-semibold text-navy">{title}</h2>

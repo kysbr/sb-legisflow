@@ -45,7 +45,7 @@ async function MemberEvent({ params }: Pick<PageProps<"/members/calendar/[id]">,
           {committee && <span>Committee on {committee}</span>}
           <EventStatusBadge status={event.status} />
         </p>
-        <h1 className={cn("text-2xl font-bold tracking-tight text-navy", event.status === "cancelled" && "line-through")}>{event.title}</h1>
+        <h1 className={cn("text-2xl font-semibold text-navy", event.status === "cancelled" && "line-through")}>{event.title}</h1>
         <p className="text-lg">{longDay(event.starts_at)} · {timeRange(event)}</p>
         <p className="flex flex-wrap gap-x-5 gap-y-1">
           {event.venue && <span className="inline-flex items-center gap-1.5"><MapPin aria-hidden="true" className="size-4" />{event.venue}</span>}
@@ -58,16 +58,16 @@ async function MemberEvent({ params }: Pick<PageProps<"/members/calendar/[id]">,
       </header>
 
       {event.status === "cancelled" && (
-        <p role="note" className="rounded-lg border-2 border-zinc-400 bg-zinc-100 p-4 font-medium">This event has been cancelled.</p>
+        <p role="note" className="rounded-sm border-2 border-zinc-400 bg-zinc-100 p-4 font-medium">This event has been cancelled.</p>
       )}
       {event.status === "rescheduled" && mine?.response === "pending" && (
-        <p role="note" className="rounded-lg border-2 border-amber-400 bg-amber-50 p-4">
+        <p role="note" className="rounded-sm border-2 border-amber-400 bg-amber-50 p-4">
           This event was moved to a new date or time. Please answer again.
         </p>
       )}
 
       {mine && (
-        <section aria-labelledby="answer" className="space-y-3 rounded-xl border bg-card shadow-xs p-4">
+        <section aria-labelledby="answer" className="space-y-3 rounded-sm border border-rule bg-card p-4">
           <h2 id="answer" className="flex flex-wrap items-center gap-3 font-semibold">
             Your answer <RsvpBadge response={mine.response} />
           </h2>
@@ -91,7 +91,7 @@ async function MemberEvent({ params }: Pick<PageProps<"/members/calendar/[id]">,
       {event.matters.length > 0 && (
         <section aria-labelledby="matters" className="space-y-2">
           <h2 id="matters" className="text-lg font-semibold">Matters taken up</h2>
-          <ul className="divide-y rounded-xl border bg-card shadow-xs">
+          <ul className="divide-y rounded-sm border border-rule bg-card">
             {event.matters.map((m) => (
               <li key={m.id} className="p-3"><Link href={`/members/matters/${m.ltn}`} className="text-primary underline-offset-4 hover:underline"><span className="font-mono text-sm">{m.ltn}</span> · {m.subject}</Link></li>
             ))}
@@ -102,7 +102,7 @@ async function MemberEvent({ params }: Pick<PageProps<"/members/calendar/[id]">,
       {event.files.length > 0 && (
         <section aria-labelledby="files" className="space-y-2">
           <h2 id="files" className="text-lg font-semibold">Files</h2>
-          <ul className="divide-y rounded-xl border bg-card shadow-xs">
+          <ul className="divide-y rounded-sm border border-rule bg-card">
             {event.files.map((f) => (
               <li key={f.id} className="flex flex-wrap items-center justify-between gap-2 p-3">
                 <span>

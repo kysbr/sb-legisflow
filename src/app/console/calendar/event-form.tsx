@@ -67,7 +67,7 @@ export function EventForm({
     <form action={action} className="space-y-8">
       {values.id && <input type="hidden" name="id" value={values.id} />}
 
-      <fieldset className="grid gap-4 rounded-xl border bg-card shadow-xs p-4 sm:grid-cols-2">
+      <fieldset className="grid gap-4 rounded-sm border border-rule bg-card p-4 sm:grid-cols-2">
         <legend className="px-1 font-semibold">Event</legend>
         <Field id="type" label="Kind of event" required>
           <select id="type" name="type" defaultValue={values.type} className={selectClass}>
@@ -106,7 +106,7 @@ export function EventForm({
         </Field>
       </fieldset>
 
-      <fieldset className="space-y-3 rounded-xl border bg-card shadow-xs p-4">
+      <fieldset className="space-y-3 rounded-sm border border-rule bg-card p-4">
         <legend className="px-1 font-semibold">Matters taken up</legend>
         <label className="block space-y-1">
           <span className="text-sm font-medium">Find a matter</span>
@@ -131,7 +131,7 @@ export function EventForm({
         ))}
       </fieldset>
 
-      <fieldset className="space-y-4 rounded-xl border bg-card shadow-xs p-4">
+      <fieldset className="space-y-4 rounded-sm border border-rule bg-card p-4">
         <legend className="px-1 font-semibold">Invitees</legend>
         <div className="flex flex-wrap gap-2">
           <Button type="button" variant="outline" className="h-10" disabled={!committee}

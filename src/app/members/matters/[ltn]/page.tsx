@@ -66,7 +66,7 @@ async function MatterProgress({ params }: { params: PageProps<"/members/matters/
 
       <header className="space-y-3">
         <p className="font-mono text-sm text-muted-foreground">{m.ltn}</p>
-        <h1 className="text-2xl font-bold tracking-tight text-navy">{m.subject}</h1>
+        <h1 className="text-2xl font-semibold text-navy">{m.subject}</h1>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <StatusBadge code={m.status_code} audience="member" />
           <FlagBadge flag={detail.flag} />
@@ -76,12 +76,12 @@ async function MatterProgress({ params }: { params: PageProps<"/members/matters/
 
       <FollowButton matterId={m.id} ltn={m.ltn} />
 
-      <section aria-label="Progress" className="rounded-xl border bg-card shadow-xs p-4">
+      <section aria-label="Progress" className="rounded-sm border border-rule bg-card p-4">
         <StatusStepper status={m.status_code} />
       </section>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <section className="space-y-1 rounded-xl border bg-card shadow-xs p-4">
+        <section className="space-y-1 rounded-sm border border-rule bg-card p-4">
           <h2 className="text-sm font-medium text-muted-foreground">Last action</h2>
           {last ? (
             <>
@@ -90,7 +90,7 @@ async function MatterProgress({ params }: { params: PageProps<"/members/matters/
             </>
           ) : <p>—</p>}
         </section>
-        <section className="space-y-1 rounded-xl border bg-card shadow-xs p-4">
+        <section className="space-y-1 rounded-sm border border-rule bg-card p-4">
           <h2 className="text-sm font-medium text-muted-foreground">Next action</h2>
           <p className="font-medium">{m.next_action ?? "To be decided by the SB Office"}</p>
           <p className="text-sm text-muted-foreground">
@@ -217,7 +217,7 @@ async function MatterProgress({ params }: { params: PageProps<"/members/matters/
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="space-y-3 rounded-xl border bg-card shadow-xs p-4">
+    <section className="space-y-3 rounded-sm border border-rule bg-card p-4">
       <h2 className="font-semibold">{title}</h2>
       {children}
     </section>

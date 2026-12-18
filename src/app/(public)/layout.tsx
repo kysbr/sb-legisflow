@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { Clock, MapPin } from "lucide-react";
 import { NavLink } from "@/components/nav-link";
 import { Seal } from "@/components/seal";
+import { StickyHeader } from "@/components/sticky-header";
 import { t } from "@/lib/i18n";
 import { OFFICE } from "@/lib/office";
 
@@ -25,15 +26,15 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
           </p>
         </div>
       </div>
-      <header className="border-b border-rule bg-white">
-        <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 pt-4 md:flex-row md:items-end md:justify-between md:gap-6">
-          <Link href="/" className="flex items-center gap-3 pb-4">
-            <Seal preload className="size-12" />
+      <StickyHeader className="sticky top-0 z-30 border-b border-rule bg-white">
+        <div className="mx-auto flex max-w-6xl flex-col gap-1 px-4 pt-3 md:flex-row md:items-end md:justify-between md:gap-6">
+          <Link href="/" className="flex items-center gap-3 md:pb-3">
+            <Seal preload className="size-10 md:size-12" />
             <span className="leading-tight">
-              <span className="block font-serif text-lg font-semibold text-navy">
+              <span className="block font-serif text-[0.95rem] font-semibold text-navy sm:text-lg">
                 {t.org.body} ng Del Gallego
               </span>
-              <span className="block text-sm text-muted-foreground">
+              <span className="hidden text-sm text-muted-foreground sm:block">
                 {t.org.lgu}, {t.org.province}
               </span>
             </span>
@@ -45,7 +46,7 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
             </Suspense>
           </nav>
         </div>
-      </header>
+      </StickyHeader>
 
       <main id="main" className="w-full flex-1">
         {children}

@@ -12,7 +12,7 @@ export default function MembersCalendarPage({ searchParams }: PageProps<"/member
   return (
     <div className="space-y-8">
       <div className="space-y-1">
-        <h1 className="text-2xl font-bold tracking-tight text-navy">Calendar & invites</h1>
+        <h1 className="text-2xl font-semibold text-navy">Calendar & invites</h1>
         <p className="text-muted-foreground">Hearings and sessions. Answer your invitations so the SB Office knows who is coming.</p>
       </div>
       <Suspense fallback={<p className="text-muted-foreground">Loading your invitations…</p>}>
@@ -39,7 +39,7 @@ async function MyInvites() {
     <section aria-labelledby="my-invites" className="space-y-3">
       <h2 id="my-invites" className="text-lg font-semibold">
         Your invitations
-        {waiting > 0 && <span className="ml-2 rounded-full bg-highlight px-2 py-0.5 text-sm text-highlight-foreground">{waiting} to answer</span>}
+        {waiting > 0 && <span className="ml-2 rounded-sm bg-highlight px-2 py-0.5 text-sm text-highlight-foreground">{waiting} to answer</span>}
       </h2>
       <EventList
         events={invites.map((i) => i.event)}

@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: t.auth.signIn };
 export default function LoginPage() {
   return (
     <main id="main" className="flex flex-1 items-center justify-center bg-muted px-4 py-10">
-      <div className="w-full max-w-sm space-y-6 rounded-lg border-t-4 border-highlight bg-card p-6 shadow-sm">
+      <div className="w-full max-w-sm space-y-6 rounded-sm border border-rule border-t-4 border-t-highlight bg-card p-6">
         <div className="flex items-center gap-3">
           <Seal />
           <div className="leading-tight">

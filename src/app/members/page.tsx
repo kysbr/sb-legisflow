@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { ArrowRight } from "lucide-react";
 import { AcknowledgeButton } from "@/components/acknowledge-button";
 import { CompleteMyActionForm } from "@/components/action-forms";
 import { ActionList } from "@/components/action-list";
@@ -46,7 +45,7 @@ async function Home() {
   return (
     <div className="space-y-8">
       <div className="space-y-1">
-        <h1 className="text-2xl font-bold tracking-tight text-navy">Welcome, {user.name}</h1>
+        <h1 className="text-2xl font-semibold text-navy">Welcome, {user.name}</h1>
         <p className="text-muted-foreground">
           {mine.length > 0
             ? `Your committees: ${mine.map((m) => m.committee.name).join(", ")}.`
@@ -54,7 +53,8 @@ async function Home() {
         </p>
       </div>
 
-      <div className="grid items-start gap-6 lg:grid-cols-2">
+      {/* Sections flow down two columns, so short ones don't leave gaps. */}
+      <div className="gap-x-12 lg:columns-2 [&>section]:mb-10 [&>section]:break-inside-avoid">
         {myActions.length > 0 && (
           <Card title="Your action items" count={myActions.length} href="/members/matters">
             <ActionList
@@ -113,14 +113,14 @@ async function Home() {
 
 function Card({ title, count, href, children }: { title: string; count?: number; href: string; children: React.ReactNode }) {
   return (
-    <section className="space-y-2 rounded-xl border bg-card shadow-xs p-4" aria-label={title}>
+    <section className="space-y-2 border-t-2 border-navy pt-3" aria-label={title}>
       <div className="flex items-center justify-between gap-3">
-        <h2 className="font-semibold">
+        <h2 className="text-lg font-semibold text-navy">
           {title}
-          {count ? <span className="ml-2 rounded-full bg-highlight px-2 py-0.5 text-sm text-highlight-foreground">{count}</span> : null}
+          {count ? <span className="ml-2 rounded-sm bg-highlight px-1.5 py-0.5 font-sans text-sm tabular-nums text-highlight-foreground">{count}</span> : null}
         </h2>
-        <Link href={href} className="inline-flex items-center gap-1 text-sm font-medium text-primary underline-offset-4 hover:underline">
-          See all <ArrowRight aria-hidden="true" className="size-4" />
+        <Link href={href} className="shrink-0 text-sm font-medium whitespace-nowrap text-primary underline underline-offset-4 hover:text-navy">
+          See all
         </Link>
       </div>
       {children}

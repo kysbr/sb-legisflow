@@ -2,10 +2,10 @@ import { cn } from "@/lib/utils";
 
 /** Native inputs styled to match shadcn/ui; large enough to tap on a phone. */
 export const inputClass =
-  "h-11 w-full min-w-0 rounded-md border border-input bg-background px-3 text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive disabled:opacity-60";
+  "h-11 w-full min-w-0 rounded-md border border-input bg-background px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive disabled:opacity-60";
 export const selectClass = inputClass;
 export const textareaClass =
-  "min-h-24 w-full rounded-md border border-input bg-background px-3 py-2 text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive";
+  "min-h-24 w-full rounded-md border border-input bg-background px-3 py-2 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive";
 export const checkboxClass = "size-5 shrink-0 rounded border-input accent-primary";
 
 /** A labelled form field with an optional hint and error. */

@@ -22,7 +22,7 @@ export default function MembersMattersPage({ searchParams }: PageProps<"/members
   return (
     <div className="space-y-6">
       <div className="space-y-1">
-        <h1 className="text-2xl font-bold tracking-tight text-navy">Matter tracker</h1>
+        <h1 className="text-2xl font-semibold text-navy">Matter tracker</h1>
         <p className="text-muted-foreground">Where every matter stands, what is next, and when it is due.</p>
       </div>
       <Suspense fallback={<p className="text-muted-foreground">Loading matters…</p>}>
@@ -60,7 +60,7 @@ async function Tracker({ searchParams }: { searchParams: PageProps<"/members/mat
 
   return (
     <>
-      <form className="grid gap-3 rounded-xl border bg-card shadow-xs p-4 sm:grid-cols-2 lg:grid-cols-4" role="search" aria-label="Filter matters">
+      <form className="grid gap-3 rounded-sm border border-rule bg-card p-4 sm:grid-cols-2 lg:grid-cols-4" role="search" aria-label="Filter matters">
         <label className="space-y-1 sm:col-span-2">
           <span className="text-sm font-medium">Search</span>
           <input name="q" type="search" defaultValue={q} placeholder="LTN, subject or source" className={inputClass} />
@@ -98,13 +98,13 @@ async function Tracker({ searchParams }: { searchParams: PageProps<"/members/mat
       <p className="text-sm text-muted-foreground" role="status">{rows.length} {rows.length === 1 ? "matter" : "matters"}</p>
 
       {rows.length === 0 ? (
-        <p className="rounded-lg border border-dashed p-6 text-center text-muted-foreground">No matters match.</p>
+        <p className="border-y border-dashed border-rule py-6 text-muted-foreground">No matters match.</p>
       ) : (
         <>
-          {/* Phones: cards. Larger screens: a table. */}
-          <ul className="space-y-3 md:hidden">
+          {/* Phones: a ruled list. Larger screens: a table. */}
+          <ul className="divide-y divide-rule border-y border-rule md:hidden">
             {rows.map((m) => (
-              <li key={m.id} className="space-y-2 rounded-xl border bg-card shadow-xs p-4">
+              <li key={m.id} className="space-y-2 py-4">
                 <Link href={`/members/matters/${m.ltn}`} className="block text-primary underline-offset-4 hover:underline">
                   <span className="block font-mono text-sm">{m.ltn}</span>
                   <span className="font-medium">{m.subject}</span>
@@ -121,7 +121,7 @@ async function Tracker({ searchParams }: { searchParams: PageProps<"/members/mat
               </li>
             ))}
           </ul>
-          <div className="hidden overflow-x-auto rounded-lg border md:block">
+          <div className="hidden overflow-x-auto rounded-sm border md:block">
             <table className="w-full text-left text-sm">
               <thead className="bg-muted text-muted-foreground">
                 <tr>

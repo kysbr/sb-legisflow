@@ -14,6 +14,7 @@ The migrations in [`migrations/`](migrations/) build the whole Master Legislativ
 | `20261219000100_public_portal.sql` | The `public_documents` view the Public Portal reads (safe columns plus each document's legal status: enacted, approved, amended or repealed), and public access to active officials' names and positions |
 | `20261220000100_scheduling.sql` | `save_event()` (an event with its matters and invitees in one step), reschedule and cancel rules (new time = rescheduled and everyone answers again; any visible change raises the .ics sequence; cancelled events are final), in-app invite notices, RSVPs closed on cancelled or held events, and event files under `events/{event id}/` |
 | `20261221000100_notifications.sql` | Following matters (committee members and the responsible person follow automatically, anyone who can read a matter can follow or stop following), in-app notices to followers on every status change, the email outbox columns and `claim_notification_emails()` the sender uses, the per-user email on/off setting, and which version of an invitation each outside guest was last emailed |
+| `20261222000100_actions.sql` | Action item rules: the `action_overview` view with each action's traffic-light flag, owner must be active, dependencies only within the same matter and never in a loop, who marked it done and when recorded by the database, `complete_my_action()` for owners in the Members Portal, verification by the SB Secretary only (a verified action is then locked for staff), and notices to the new owner and to the Secretary when an action is done |
 
 ## How the rules are enforced
 
@@ -29,6 +30,7 @@ The migrations in [`migrations/`](migrations/) build the whole Master Legislativ
 | Public sees only published finals | Anonymous visitors read documents through `public_documents`, which lists only rows where `is_final`, `access_level = 'public'` and `published_at` is set. On the `documents` table itself they may select only the columns that view uses, never `file_path`, uploader or QC fields. They can't read matters at all, and see only the name, position and role of active members and the Vice Mayor |
 | Restricted means named users only | Only the admin and users listed in `access_grants` can read restricted matters and documents |
 | Members respond, never change status | Members can't update matters. They use `acknowledge_routing(id)` and `respond_to_invite(id, response)` |
+| Only the Secretary verifies actions | `actions_before_update` lets only the admin set or clear the verification, only on an action marked done, and refuses staff changes to a verified action. Members can't update actions; an owner marks their own action done with `complete_my_action(id, note)` |
 
 ## Roles
 

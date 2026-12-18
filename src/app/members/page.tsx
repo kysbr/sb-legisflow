@@ -2,6 +2,9 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { ArrowRight } from "lucide-react";
 import { AcknowledgeButton } from "@/components/acknowledge-button";
+import { CompleteMyActionForm } from "@/components/action-forms";
+import { ActionList } from "@/components/action-list";
+import { listActions } from "@/lib/action-items";
 import { longDay, timeRange } from "@/components/calendar";
 import { FlagBadge } from "@/components/flag-badge";
 import { StatusBadge } from "@/components/status-badge";
@@ -25,7 +28,8 @@ async function Home() {
   if (!user) return null;
   const mine = await getMyCommittees(user.id);
   const committeeIds = mine.map((m) => m.committee.id);
-  const [awaiting, invites, committeeMatters, recent, { committees }] = await Promise.all([
+  const [myActions, awaiting, invites, committeeMatters, recent, { committees, people }] = await Promise.all([
+    listActions({ ownerId: user.id, view: "open" }),
     getAwaitingAcknowledgment(user.id, committeeIds),
     getMyInvites(user.id),
     getCommitteeMatters(committeeIds),
@@ -33,6 +37,8 @@ async function Home() {
     getLookups(),
   ]);
   const committee = byId(committees);
+  const person = byId(people);
+  const name = (id: string | null) => (id ? person.get(id)?.name ?? "Former user" : "No owner");
   const pendingInvites = invites.filter((i) => i.response === "pending" && i.event.status !== "cancelled");
   // Due this week: overdue, due within 3 days, or within 7 days.
   const due = committeeMatters.filter((m) => m.flag === "red" || m.flag === "orange" || m.flag === "yellow");
@@ -49,6 +55,17 @@ async function Home() {
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
+        {myActions.length > 0 && (
+          <Card title="Your action items" count={myActions.length} href="/members/matters">
+            <ActionList
+              items={myActions.slice(0, 5)}
+              name={name}
+              matterHref={(a) => `/members/matters/${a.ltn}`}
+              extra={(a) => <CompleteMyActionForm id={a.id} ltn={a.ltn} />}
+            />
+          </Card>
+        )}
+
         <Card title="Waiting for your acknowledgment" count={awaiting.length} href="/members/matters?mine=1">
           {awaiting.length === 0 ? <Empty>Nothing to acknowledge.</Empty> : (
             <ul className="divide-y">

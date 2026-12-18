@@ -55,6 +55,9 @@ async function loadEvents(db: Db, ids: string[]): Promise<Map<string, EmailEvent
 }
 
 const pause = () => new Promise((r) => setTimeout(r, PAUSE_MS));
+const dayFmt = new Intl.DateTimeFormat("en-PH", { timeZone: "Asia/Manila", weekday: "short", month: "long", day: "numeric", year: "numeric" });
+/** "Mon, January 5, 2027" from a yyyy-mm-dd date, or null. */
+const dateLabel = (d: unknown) => (typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d) ? dayFmt.format(new Date(`${d}T12:00:00+08:00`)) : null);
 const label = (code: unknown) => STATUS[code as StatusCode]?.memberLabel ?? String(code);
 
 export async function processOutbox(): Promise<Result> {
@@ -90,6 +93,13 @@ export async function processOutbox(): Promise<Result> {
       } else if (n.type === "status_changed" && m) {
         input = { kind: "status_changed", name: u?.name, appUrl: appUrl(), ltn: m.ltn, subject: m.subject,
           from: label(n.data.from), to: label(n.data.to), note: (n.data.note as string | null) ?? null };
+      } else if (n.type === "action_assigned" && m) {
+        input = { kind: "action_assigned", name: u?.name, appUrl: appUrl(), ltn: m.ltn, subject: m.subject,
+          actNo: String(n.data.act_no), description: String(n.data.description), deadline: dateLabel(n.data.deadline) };
+      } else if (n.type === "action_done" && m) {
+        input = { kind: "action_done", name: u?.name, appUrl: appUrl(), ltn: m.ltn, subject: m.subject,
+          actNo: String(n.data.act_no), description: String(n.data.description), actionId: String(n.data.action_id),
+          by: (n.data.by as string | null) ?? null, note: (n.data.note as string | null) ?? null };
       } else if (["event_invite", "event_rescheduled", "event_changed", "event_cancelled"].includes(n.type) && e) {
         input = { kind: n.type as "event_invite", name: u?.name ?? null, appUrl: appUrl(), event: e };
       }

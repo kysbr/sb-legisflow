@@ -44,6 +44,23 @@ test("a cancellation sends a cancelled calendar entry", () => {
   assert.doesNotMatch(m.text, /Agenda/);
 });
 
+test("a new action item names the deadline and how to mark it done", () => {
+  const m = renderEmail({ kind: "action_assigned", name: "Hon. Ana", appUrl: "https://sb.example", ltn: "LTN-2026-ORD-001",
+    subject: "Plastics", actNo: "ACT-2026-0004", description: "Draft the committee report", deadline: "Mon, January 4, 2027" });
+  assert.equal(m.subject, "New action item: ACT-2026-0004 (due Mon, January 4, 2027)");
+  assert.match(m.text, /Mark done/);
+  assert.match(m.text, /https:\/\/sb\.example\/members\/matters\/LTN-2026-ORD-001/);
+});
+
+test("a finished action asks the Secretary to verify it in the console", () => {
+  const m = renderEmail({ kind: "action_done", name: "Secretary", appUrl: "https://sb.example", ltn: "LTN-2026-ORD-001",
+    subject: "Plastics", actNo: "ACT-2026-0004", description: "Draft", by: "Hon. Ana", note: "Sent <draft>", actionId: "abc" });
+  assert.equal(m.subject, "Please verify: ACT-2026-0004 is done");
+  assert.match(m.text, /Hon\. Ana marked this action item done/);
+  assert.match(m.html, /Sent &lt;draft&gt;/);
+  assert.match(m.text, /https:\/\/sb\.example\/console\/actions\/abc/);
+});
+
 test("escapeHtml covers quotes", () => {
   assert.equal(escapeHtml(`<a href="x">'</a>`), "&lt;a href=&quot;x&quot;&gt;&#39;&lt;/a&gt;");
 });

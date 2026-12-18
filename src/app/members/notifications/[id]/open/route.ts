@@ -17,11 +17,11 @@ export async function GET(request: Request, ctx: RouteContext<"/members/notifica
     .update({ read_at: new Date().toISOString() })
     .eq("id", id)
     .is("read_at", null)
-    .select("matters(ltn), event_id");
-  let target = data?.[0] as unknown as Pick<Notice, "matters" | "event_id"> | undefined;
+    .select("matters(ltn), event_id, type, data");
+  let target = data?.[0] as unknown as Pick<Notice, "matters" | "event_id" | "type" | "data"> | undefined;
   if (!target) {
-    const { data: n } = await supabase.from("notifications").select("matters(ltn), event_id").eq("id", id).maybeSingle();
-    target = n as unknown as Pick<Notice, "matters" | "event_id"> | undefined;
+    const { data: n } = await supabase.from("notifications").select("matters(ltn), event_id, type, data").eq("id", id).maybeSingle();
+    target = n as unknown as Pick<Notice, "matters" | "event_id" | "type" | "data"> | undefined;
   }
   return NextResponse.redirect(new URL(target ? noticeHref(target) : "/members/notifications", request.url));
 }

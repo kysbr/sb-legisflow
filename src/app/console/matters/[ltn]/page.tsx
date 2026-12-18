@@ -3,6 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { CalendarPlus, Printer } from "lucide-react";
+import { AddActionForm } from "@/components/action-forms";
+import { ActionList } from "@/components/action-list";
 import { FlagBadge } from "@/components/flag-badge";
 import { FollowButton } from "@/components/follow-button";
 import { StatusBadge } from "@/components/status-badge";
@@ -215,17 +217,7 @@ async function MatterDetailView({ params }: { params: PageProps<"/console/matter
             {detail.actions.length === 0 ? (
               <Empty>No action items.</Empty>
             ) : (
-              <ul className="divide-y">
-                {detail.actions.map((a) => (
-                  <li key={a.id} className="py-2">
-                    <p><span className="font-mono text-xs">{a.act_no}</span> · {a.description}</p>
-                    <p className="text-sm text-muted-foreground">
-                      {name(a.owner_id)} · deadline {formatDate(a.deadline)}
-                      {a.completed_at ? ` · done ${formatDate(a.completed_at)}` : ""}
-                    </p>
-                  </li>
-                ))}
-              </ul>
+              <ActionList items={detail.actions} name={name} href={(a) => `/console/actions/${a.id}`} />
             )}
           </Section>
 
@@ -299,10 +291,12 @@ async function MatterDetailView({ params }: { params: PageProps<"/console/matter
           <Link href={`/console/calendar/new?matter=${m.ltn}`} className={cn(buttonVariants({ variant: "outline" }), "h-11 w-full gap-2")}>
             <CalendarPlus aria-hidden="true" /> Schedule hearing
           </Link>
-          <Section title="Coming in a later step">
-            <ul className="list-inside list-disc text-sm text-muted-foreground">
-              <li>Add action</li>
-            </ul>
+          <Section title="Add action">
+            <AddActionForm
+              {...ids}
+              people={people}
+              others={detail.actions.filter((a) => !a.completed_at).map((a) => ({ id: a.id, label: `${a.act_no} · ${a.description}` }))}
+            />
           </Section>
           <p className="text-xs text-muted-foreground">
             Current status: {m.status_code} · {STATUS[m.status_code].label}. Last updated {formatDateTime(m.updated_at)}.

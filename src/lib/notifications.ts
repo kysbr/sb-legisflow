@@ -22,6 +22,8 @@ const TITLES: Record<string, string> = {
   event_rescheduled: "Rescheduled",
   event_changed: "Event updated",
   event_cancelled: "Event cancelled",
+  action_assigned: "New action item for you",
+  action_done: "Action done: please verify",
 };
 
 export function noticeTitle(n: Pick<Notice, "type" | "data">): string {
@@ -32,7 +34,8 @@ export function noticeTitle(n: Pick<Notice, "type" | "data">): string {
 }
 
 /** Where a notice leads in the Members Portal. */
-export function noticeHref(n: Pick<Notice, "matters" | "event_id">): string {
+export function noticeHref(n: Pick<Notice, "matters" | "event_id" | "type" | "data">): string {
+  if (n.type === "action_done" && typeof n.data?.action_id === "string") return `/console/actions/${n.data.action_id}`;
   if (n.event_id) return `/members/calendar/${n.event_id}`;
   if (n.matters?.ltn) return `/members/matters/${n.matters.ltn}`;
   return "/members/notifications";

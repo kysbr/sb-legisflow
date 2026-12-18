@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { ArrowLeft, CalendarPlus, FileText, MapPin, Pencil, Video } from "lucide-react";
+import { io } from "next/cache";
+import { ArrowLeft, CalendarPlus, FileDown, FileText, MapPin, Pencil, Video } from "lucide-react";
 import { EventStatusBadge, RsvpBadge, longDay, timeRange } from "@/components/calendar";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -12,6 +13,7 @@ import { RSVPS, eventTypeLabel, getEvent, manilaDay, type Rsvp } from "@/lib/eve
 import { formatDateTime, manilaToday } from "@/lib/format";
 import { setEventStatus } from "../actions";
 import { EventUploadForm } from "./event-upload-form";
+import { HearingRecordForm } from "./hearing-record-form";
 
 export const metadata: Metadata = { title: "Event" };
 
@@ -40,6 +42,7 @@ async function EventDetail({ params, searchParams }: Pick<PageProps<"/console/ca
   const guests = event.invites.filter((i) => !i.user_id);
   const counts = Object.fromEntries((Object.keys(RSVPS) as Rsvp[]).map((r) => [r, members.filter((i) => i.response === r).length]));
   const open = event.status !== "cancelled";
+  await io(); // "today" is read per request
   const started = manilaDay(event.starts_at) <= manilaToday();
 
   return (
@@ -74,17 +77,17 @@ async function EventDetail({ params, searchParams }: Pick<PageProps<"/console/ca
             <Pencil aria-hidden="true" /> Edit or reschedule
           </Link>
         )}
+        <a href={`/console/calendar/${event.id}/kit.pdf`} className={cn(buttonVariants({ variant: "outline" }), "h-11 gap-2 px-4")}>
+          <FileDown aria-hidden="true" /> Download hearing kit
+        </a>
         <a href={`/events/${event.id}/calendar.ics`} className={cn(buttonVariants({ variant: "outline" }), "h-11 gap-2 px-4")}>
           <CalendarPlus aria-hidden="true" /> Add to my calendar
         </a>
-        {open && started && event.status !== "done" && (
-          <form action={setEventStatus}>
-            <input type="hidden" name="id" value={event.id} />
-            <input type="hidden" name="status" value="done" />
-            <Button type="submit" variant="outline" className="h-11">Mark as held</Button>
-          </form>
-        )}
       </div>
+      <p className="max-w-measure text-sm text-muted-foreground">
+        The hearing kit is one PDF: a cover, the agenda, a summary of each matter, the attendance sheet, and the PDF files below with each
+        matter&apos;s latest draft. Word files are listed but not merged.
+      </p>
 
       <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
         <div className="space-y-6">
@@ -104,6 +107,27 @@ async function EventDetail({ params, searchParams }: Pick<PageProps<"/console/ca
               </ul>
             )}
           </Section>
+
+          {open && (
+            <Section title="Hearing record">
+              {started ? (
+                <HearingRecordForm
+                  eventId={event.id}
+                  invitees={event.invites.map((i) => ({
+                    id: i.id,
+                    name: i.user_id ? person.get(i.user_id)?.name ?? "Former user" : i.external_name ?? i.external_email ?? "Guest",
+                    note: i.user_id ? RSVPS[i.response].label : "Outside guest",
+                    attended: i.attended,
+                  }))}
+                  othersPresent={event.others_present}
+                  recommendation={event.recommendation}
+                  held={event.status === "done"}
+                />
+              ) : (
+                <Empty>Record who attended and the recommendation once the event has been held. Saving the record marks it held.</Empty>
+              )}
+            </Section>
+          )}
 
           <Section title="Files">
             {event.files.length === 0 ? <Empty>No files yet. Upload the notice, minutes or submissions here.</Empty> : (

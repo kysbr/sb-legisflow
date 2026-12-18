@@ -48,10 +48,12 @@ export type EventDetail = EventRow & {
   sequence: number;
   created_by: string | null;
   updated_at: string;
+  recommendation: string | null;
+  others_present: string | null;
   matters: { id: string; ltn: string; subject: string }[];
   invites: {
     id: string; user_id: string | null; external_name: string | null; external_email: string | null;
-    response: Rsvp; responded_at: string | null;
+    response: Rsvp; responded_at: string | null; attended: boolean | null;
   }[];
   files: { id: string; title: string; doc_type: string; file_name: string | null; uploaded_at: string }[];
 };
@@ -97,7 +99,7 @@ export async function getEvent(id: string): Promise<EventDetail | null> {
   const [links, invites, files] = await Promise.all([
     supabase.from("event_matters").select("matters(id, ltn, subject)").eq("event_id", id),
     supabase.from("event_invites")
-      .select("id, user_id, external_name, external_email, response, responded_at")
+      .select("id, user_id, external_name, external_email, response, responded_at, attended")
       .eq("event_id", id).order("created_at"),
     supabase.from("documents")
       .select("id, title, doc_type, file_name, uploaded_at")
@@ -113,6 +115,16 @@ export async function getEvent(id: string): Promise<EventDetail | null> {
     invites: (invites.data ?? []) as EventDetail["invites"],
     files: (files.data ?? []) as EventDetail["files"],
   };
+}
+
+export type Attendee = { name: string; title: string | null; is_guest: boolean };
+
+/** Who was marked present, by name only, for anyone who can open the event. */
+export async function getAttendance(eventId: string): Promise<Attendee[]> {
+  const supabase = await createClient();
+  if (!supabase) return [];
+  const { data } = await supabase.rpc("hearing_attendance", { p_event_id: eventId });
+  return (data ?? []) as Attendee[];
 }
 
 /** The signed-in user's invites to events that have not ended, with the event. */

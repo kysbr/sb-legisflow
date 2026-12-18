@@ -441,6 +441,104 @@ describe("events and invites", () => {
   });
 });
 
+describe("hearing record", () => {
+  let pastEvent: string;
+  let futureEvent: string;
+  let memberInvite: string;
+  let guestInvite: string;
+  let otherEventInvite: string;
+  before(async () => {
+    [{ id: pastEvent }] = await db.as<{ id: string }>(
+      user(ids.staff),
+      `insert into public.events (type, title, starts_at) values ('committee_hearing', 'Held hearing', now() - interval '2 hours') returning id`,
+    );
+    [{ id: futureEvent }] = await db.as<{ id: string }>(
+      user(ids.staff),
+      `insert into public.events (type, title, starts_at) values ('committee_hearing', 'Later hearing', now() + interval '2 days') returning id`,
+    );
+    [{ id: memberInvite }] = await db.as<{ id: string }>(
+      user(ids.staff),
+      `insert into public.event_invites (event_id, user_id) values ($1, $2) returning id`,
+      [pastEvent, ids.member],
+    );
+    await db.as(user(ids.staff), `insert into public.event_invites (event_id, user_id) values ($1, $2)`, [pastEvent, ids.chair]);
+    [{ id: guestInvite }] = await db.as<{ id: string }>(
+      user(ids.staff),
+      `insert into public.event_invites (event_id, external_name, external_email) values ($1, 'Farmers Association', 'fa@example.test') returning id`,
+      [pastEvent],
+    );
+    [{ id: otherEventInvite }] = await db.as<{ id: string }>(
+      user(ids.staff),
+      `insert into public.event_invites (event_id, user_id) values ($1, $2) returning id`,
+      [futureEvent, ids.member],
+    );
+  });
+
+  const record = (by: string, p: Record<string, unknown>) =>
+    db.as<{ status: string; recommendation: string | null; others_present: string | null }>(
+      user(by),
+      `select status, recommendation, others_present from public.save_hearing_record($1)`,
+      [JSON.stringify(p)],
+    );
+
+  test("members cannot record a hearing", async () => {
+    await assert.rejects(record(ids.member, { event_id: pastEvent, present_ids: [] }), /Only the SB Secretary/);
+  });
+
+  test("cannot be recorded before the event starts", async () => {
+    await assert.rejects(record(ids.staff, { event_id: futureEvent, present_ids: [] }), /has not started/);
+  });
+
+  test("refuses an invite from another event", async () => {
+    await assert.rejects(
+      record(ids.staff, { event_id: pastEvent, present_ids: [otherEventInvite] }),
+      /not on this event's invite list/,
+    );
+  });
+
+  test("marks who was present, saves the recommendation and marks the event held", async () => {
+    const [e] = await record(ids.staff, {
+      event_id: pastEvent,
+      present_ids: [memberInvite, guestInvite],
+      others_present: "  Two barangay officials  ",
+      recommendation: "Approve with amendments",
+    });
+    assert.deepEqual(e, { status: "done", recommendation: "Approve with amendments", others_present: "Two barangay officials" });
+    const rows = await db.as<{ user_id: string | null; attended: boolean }>(
+      "postgres",
+      `select user_id, attended from public.event_invites where event_id = $1 order by external_name nulls first, user_id`,
+      [pastEvent],
+    );
+    const byUser = Object.fromEntries(rows.map((r) => [r.user_id ?? "guest", r.attended]));
+    assert.deepEqual(byUser, { [ids.member]: true, [ids.chair]: false, guest: true });
+  });
+
+  test("can be corrected after the event is held", async () => {
+    const [e] = await record(ids.admin, { event_id: pastEvent, present_ids: [memberInvite], recommendation: "" });
+    assert.equal(e.recommendation, null);
+    const [g] = await db.as<{ attended: boolean }>("postgres", `select attended from public.event_invites where id = $1`, [guestInvite]);
+    assert.equal(g.attended, false);
+  });
+
+  test("members see who was present by name, without guests' emails", async () => {
+    await record(ids.staff, { event_id: pastEvent, present_ids: [memberInvite, guestInvite] });
+    const rows = await db.as<{ name: string; is_guest: boolean }>(
+      user(ids.outsider),
+      `select name, is_guest from public.hearing_attendance($1)`,
+      [pastEvent],
+    );
+    assert.deepEqual(rows, [
+      { name: "Member Agri", is_guest: false },
+      { name: "Farmers Association", is_guest: true },
+    ]);
+  });
+
+  test("a cancelled event cannot be recorded", async () => {
+    await db.as(user(ids.staff), `update public.events set status = 'cancelled' where id = $1`, [futureEvent]);
+    await assert.rejects(record(ids.staff, { event_id: futureEvent, present_ids: [] }), /cancelled/);
+  });
+});
+
 describe("actions", () => {
   test("get an ACT number from the database", async () => {
     const m = await registerMatter(ids.admin, { type: "ORD", subject: "With action", source: "x" });

@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { FileText } from "lucide-react";
 import { AcknowledgeButton } from "@/components/acknowledge-button";
+import { CompleteMyActionForm } from "@/components/action-forms";
+import { ActionList } from "@/components/action-list";
 import { CommentForm } from "@/components/comment-form";
 import { FlagBadge } from "@/components/flag-badge";
 import { FollowButton } from "@/components/follow-button";
@@ -127,6 +129,16 @@ async function MatterProgress({ params }: { params: PageProps<"/members/matters/
                   </li>
                 ))}
               </ul>
+            )}
+          </Section>
+
+          <Section title="Actions and deadlines">
+            {detail.actions.length === 0 ? <Empty>No action items.</Empty> : (
+              <ActionList
+                items={detail.actions}
+                name={name}
+                extra={(a) => (a.owner_id === user.id && !a.completed_at ? <CompleteMyActionForm id={a.id} ltn={m.ltn} /> : null)}
+              />
             )}
           </Section>
 

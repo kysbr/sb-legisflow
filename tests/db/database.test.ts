@@ -946,3 +946,118 @@ describe("following and notifications", () => {
     assert.deepEqual(Object.fromEntries(rows.map((r) => [r.id, r.email_notifications])), { [ids.chair]: false, [ids.member]: true });
   });
 });
+
+describe("action items", () => {
+  let matterId: string;
+  const today = new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10); // Manila
+  const shift = (days: number) => new Date(Date.parse(today) + days * 86400_000).toISOString().slice(0, 10);
+  const add = (fields: Record<string, unknown>, by = ids.staff) => {
+    const cols = ["matter_id", ...Object.keys(fields)];
+    return db.as<{ id: string; act_no: string }>(user(by),
+      `insert into public.actions (${cols.join(", ")}) values (${cols.map((_, i) => `$${i + 1}`).join(", ")}) returning id, act_no`,
+      [matterId, ...Object.values(fields)]).then((r) => r[0]);
+  };
+  const row = (id: string) =>
+    db.as<Record<string, unknown>>("postgres", `select * from public.actions where id = $1`, [id]).then((r) => r[0]);
+  const flagOf = (id: string) =>
+    db.as<{ flag: string | null }>(user(ids.member), `select flag from public.action_overview where id = $1`, [id]).then((r) => r[0]?.flag);
+
+  before(async () => {
+    ({ id: matterId } = await registerMatter(ids.admin, { type: "ORD", subject: "Action rules", source: "x" }));
+  });
+
+  test("flags follow the deadline, and a done action has none", async () => {
+    const late = await add({ description: "Late", deadline: shift(-1) });
+    const soon = await add({ description: "Soon", deadline: shift(2) });
+    const week = await add({ description: "Week", deadline: shift(6) });
+    const later = await add({ description: "Later", deadline: shift(30) });
+    const waiting = await add({ description: "Waiting", deadline: shift(30), waiting_external: true });
+    assert.deepEqual(
+      [await flagOf(late.id), await flagOf(soon.id), await flagOf(week.id), await flagOf(later.id), await flagOf(waiting.id)],
+      ["red", "orange", "yellow", "green", "black"],
+    );
+    await db.as(user(ids.staff), `update public.actions set completed_at = now() where id = $1`, [late.id]);
+    assert.equal(await flagOf(late.id), null);
+  });
+
+  test("a new action cannot start done or verified, and its owner must be active", async () => {
+    const a = await add({ description: "Sneaky", completed_at: "2026-01-01", verified_at: "2026-01-01", verified_by: ids.staff });
+    const r = await row(a.id);
+    assert.equal(r.completed_at, null);
+    assert.equal(r.verified_at, null);
+    await assert.rejects(add({ description: "Ghost", owner_id: ids.inactive }), /active user/);
+  });
+
+  test("the database records who marked it done and when", async () => {
+    const a = await add({ description: "Stamp" });
+    await db.as(user(ids.staff), `update public.actions set completed_at = '2020-01-01', completed_by = $2 where id = $1`, [a.id, ids.admin]);
+    const r = await row(a.id);
+    assert.equal(r.completed_by, ids.staff);
+    assert.ok(new Date(r.completed_at as string).getFullYear() >= 2026);
+  });
+
+  test("the owner marks their own action done; nobody else can through the portal", async () => {
+    const a = await add({ description: "Draft report", owner_id: ids.chair, deadline: shift(5) });
+    await assert.rejects(db.as(user(ids.member), `select public.complete_my_action($1, 'done')`, [a.id]), /Only the owner/);
+    await assert.rejects(db.as(user(ids.chair), `select public.complete_my_action($1, '  ')`, [a.id]), /what was done/);
+    // Members cannot update actions directly.
+    const changed = await db.as(user(ids.chair), `update public.actions set completed_at = now() where id = $1 returning id`, [a.id]);
+    assert.deepEqual(changed, []);
+    await db.as(user(ids.chair), `select public.complete_my_action($1, 'Draft sent to the Secretary')`, [a.id]);
+    const r = await row(a.id);
+    assert.equal(r.completed_by, ids.chair);
+    assert.equal(r.completion_note, "Draft sent to the Secretary");
+    await assert.rejects(db.as(user(ids.chair), `select public.complete_my_action($1, 'again')`, [a.id]), /already/);
+  });
+
+  test("only the SB Secretary verifies, and only a done action", async () => {
+    const a = await add({ description: "Verify me" });
+    await assert.rejects(db.as(user(ids.admin), `update public.actions set verified_at = now() where id = $1`, [a.id]), /done before verifying/);
+    await db.as(user(ids.staff), `update public.actions set completed_at = now() where id = $1`, [a.id]);
+    await assert.rejects(db.as(user(ids.staff), `update public.actions set verified_at = now() where id = $1`, [a.id]), /Only the SB Secretary/);
+    await db.as(user(ids.admin), `update public.actions set verified_at = '2020-01-01', verified_by = $2 where id = $1`, [a.id, ids.staff]);
+    const r = await row(a.id);
+    assert.equal(r.verified_by, ids.admin);
+    assert.ok(new Date(r.verified_at as string).getFullYear() >= 2026);
+  });
+
+  test("a verified action is locked for staff; reopening clears done and verified", async () => {
+    const a = await add({ description: "Lock" });
+    await db.as(user(ids.staff), `update public.actions set completed_at = now(), completion_note = 'ok' where id = $1`, [a.id]);
+    await db.as(user(ids.admin), `update public.actions set verified_at = now() where id = $1`, [a.id]);
+    await assert.rejects(db.as(user(ids.staff), `update public.actions set deadline = '2027-01-01' where id = $1`, [a.id]), /verified/);
+    await db.as(user(ids.admin), `update public.actions set completed_at = null where id = $1`, [a.id]);
+    const r = await row(a.id);
+    assert.deepEqual([r.completed_at, r.completed_by, r.completion_note, r.verified_at, r.verified_by], [null, null, null, null, null]);
+  });
+
+  test("dependencies stay within the matter and never loop", async () => {
+    const first = await add({ description: "First" });
+    const second = await add({ description: "Second", depends_on_action_id: first.id });
+    await assert.rejects(db.as(user(ids.staff), `update public.actions set depends_on_action_id = $1 where id = $1`, [first.id]), /itself/);
+    await assert.rejects(db.as(user(ids.staff), `update public.actions set depends_on_action_id = $2 where id = $1`, [first.id, second.id]), /loop/);
+    const { id: other } = await registerMatter(ids.admin, { type: "ORD", subject: "Other", source: "x" });
+    const [elsewhere] = await db.as<{ id: string }>(user(ids.staff),
+      `insert into public.actions (matter_id, description) values ($1, 'Elsewhere') returning id`, [other]);
+    await assert.rejects(add({ description: "Cross", depends_on_action_id: elsewhere.id }), /same matter/);
+  });
+
+  test("the owner is told about a new action, and the Secretary when someone else finishes one", async () => {
+    const a = await add({ description: "Notice me", owner_id: ids.member, deadline: shift(10) });
+    const assigned = await db.as<{ data: { act_no: string } }>("postgres",
+      `select data from public.notifications where user_id = $1 and type = 'action_assigned' and data->>'action_id' = $2`, [ids.member, a.id]);
+    assert.equal(assigned[0]?.data.act_no, a.act_no);
+    await db.as(user(ids.member), `select public.complete_my_action($1, 'Done it')`, [a.id]);
+    const done = await db.as<{ user_id: string; data: { note: string; by: string } }>("postgres",
+      `select user_id, data from public.notifications where type = 'action_done' and data->>'action_id' = $1`, [a.id]);
+    assert.deepEqual(done.map((d) => [d.user_id, d.data.note, d.data.by]), [[ids.admin, "Done it", "Member Agri"]]);
+    // Assigning yourself sends nothing.
+    const own = await add({ description: "Mine", owner_id: ids.staff });
+    const none = await db.as("postgres", `select 1 from public.notifications where data->>'action_id' = $1`, [own.id]);
+    assert.deepEqual(none, []);
+  });
+
+  test("the public cannot see actions", async () => {
+    await assert.rejects(db.as(anon, `select * from public.action_overview`), /permission denied/);
+  });
+});

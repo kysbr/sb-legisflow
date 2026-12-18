@@ -9,6 +9,8 @@ export type EmailEvent = IcsEvent & { when: string; matters: { ltn: string; subj
 
 export type EmailInput =
   | { kind: "new_referral"; name: string; appUrl: string; ltn: string; subject: string; note?: string }
+  | { kind: "action_assigned"; name: string; appUrl: string; ltn: string; subject: string; actNo: string; description: string; deadline: string | null }
+  | { kind: "action_done"; name: string; appUrl: string; ltn: string; subject: string; actNo: string; description: string; by: string | null; note: string | null; actionId: string }
   | { kind: "status_changed"; name: string; appUrl: string; ltn: string; subject: string; from: string; to: string; note: string | null }
   | {
       kind: "event_invite" | "event_rescheduled" | "event_changed" | "event_cancelled";
@@ -56,6 +58,30 @@ export function renderEmail(input: EmailInput): RenderedEmail {
           "Please open it and press \"Acknowledge receipt\" so the SB Office knows you have received it.",
           link,
         ].join("\n\n"),
+      );
+    }
+    case "action_assigned": {
+      return finish(
+        `New action item: ${input.actNo}${input.deadline ? ` (due ${input.deadline})` : ""}`,
+        [
+          greet(input.name),
+          `You are the owner of a new action item:\n${input.actNo}: ${input.description}${input.deadline ? `\nDeadline: ${input.deadline}` : ""}`,
+          `It is for ${input.ltn}\n${input.subject}`,
+          "When it is done, open the matter and press \"Mark done\". The SB Secretary will then verify it.",
+          `${input.appUrl}/members/matters/${input.ltn}`,
+        ].join("\n\n"),
+      );
+    }
+    case "action_done": {
+      return finish(
+        `Please verify: ${input.actNo} is done`,
+        [
+          greet(input.name),
+          `${input.by ?? "The owner"} marked this action item done:\n${input.actNo}: ${input.description}\nfor ${input.ltn} ${input.subject}`,
+          input.note ? `What was done:\n${input.note}` : null,
+          "Please check it and verify it in the Secretary Console.",
+          `${input.appUrl}/console/actions/${input.actionId}`,
+        ].filter(Boolean).join("\n\n"),
       );
     }
     case "status_changed": {

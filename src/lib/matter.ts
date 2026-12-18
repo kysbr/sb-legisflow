@@ -1,6 +1,7 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import type { StatusCode } from "@/lib/status";
+import type { ActionItem } from "@/lib/action-items";
 import type { Flag, Matter, RequiredAction } from "@/lib/types";
 
 export type MatterDetail = {
@@ -14,7 +15,7 @@ export type MatterDetail = {
   }[];
   documents: { id: string; title: string; doc_type: string; version: number; is_final: boolean; access_level: string; file_name: string | null; uploaded_at: string; published_at: string | null }[];
   events: { id: string; type: string; title: string; starts_at: string; venue: string | null; status: string }[];
-  actions: { id: string; act_no: string; description: string; owner_id: string | null; deadline: string | null; completed_at: string | null }[];
+  actions: ActionItem[];
   comments: { id: string; user_id: string; body: string; created_at: string }[];
   audit: { id: number; user_id: string | null; action: string; entity: string; created_at: string; details: Record<string, unknown> }[];
 };
@@ -36,7 +37,7 @@ export async function getMatterDetail(ltn: string): Promise<MatterDetail | null>
       .select("id, title, doc_type, version, is_final, access_level, file_name, uploaded_at, published_at")
       .eq("matter_id", id).order("uploaded_at", { ascending: false }),
     supabase.from("event_matters").select("events(id, type, title, starts_at, venue, status)").eq("matter_id", id),
-    supabase.from("actions").select("id, act_no, description, owner_id, deadline, completed_at").eq("matter_id", id).order("act_no"),
+    supabase.from("action_overview").select("*").eq("matter_id", id).order("act_no"),
     supabase.from("comments").select("id, user_id, body, created_at").eq("matter_id", id).order("created_at"),
     // Row-level security returns rows only to the SB Secretary.
     supabase.from("audit_log").select("id, user_id, action, entity, created_at, details")

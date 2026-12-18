@@ -42,7 +42,7 @@ async function Slip({ params, searchParams }: PageProps<"/console/matters/[ltn]/
     <div className="max-w-3xl space-y-6">
       {isNew && (
         <div role="status" className={cn(
-          "rounded-lg border p-4 print:hidden",
+          "rounded-sm border p-4 print:hidden",
           returned ? "border-amber-400 bg-amber-50 text-amber-900" : "border-emerald-300 bg-emerald-50 text-emerald-900",
         )}>
           <p className="font-semibold">Registered as <span className="font-mono">{m.ltn}</span></p>
@@ -62,7 +62,7 @@ async function Slip({ params, searchParams }: PageProps<"/console/matters/[ltn]/
         <Link href="/console/matters/new" className={cn(buttonVariants({ variant: "ghost" }), "h-11")}>Register another</Link>
       </div>
 
-      <article className="space-y-5 rounded-lg border bg-white p-6 text-black print:border-0 print:p-0">
+      <article className="space-y-5 rounded-sm border bg-white p-6 text-black print:border-0 print:p-0">
         <header className="flex items-start justify-between gap-4 border-b-2 border-black pb-3">
           <div className="flex items-center gap-3">
             <Seal className="print:border-black print:bg-white print:text-black" />
@@ -73,7 +73,7 @@ async function Slip({ params, searchParams }: PageProps<"/console/matters/[ltn]/
             </div>
           </div>
           <div className="text-right">
-            <p className="text-lg font-bold tracking-wide">ROUTING SLIP</p>
+            <p className="text-lg font-semibold tracking-wide">ROUTING SLIP</p>
             <p className="font-mono text-base font-semibold">{m.ltn}</p>
           </div>
         </header>

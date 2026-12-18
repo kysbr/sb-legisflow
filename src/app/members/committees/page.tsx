@@ -18,7 +18,7 @@ export default function MembersCommitteesPage() {
   return (
     <div className="space-y-6">
       <div className="space-y-1">
-        <h1 className="text-2xl font-bold tracking-tight text-navy">My committees</h1>
+        <h1 className="text-2xl font-semibold text-navy">My committees</h1>
         <p className="text-muted-foreground">Each committee&apos;s open matters, upcoming hearings and overdue items.</p>
       </div>
       <Suspense fallback={<p className="text-muted-foreground">Loading…</p>}>
@@ -41,7 +41,7 @@ async function Committees() {
   const person = byId(people);
 
   if (shown.length === 0) {
-    return <p className="rounded-lg border border-dashed p-6 text-center text-muted-foreground">No committees have been set up yet.</p>;
+    return <p className="border-y border-dashed border-rule py-6 text-muted-foreground">No committees have been set up yet.</p>;
   }
 
   return (
@@ -55,7 +55,7 @@ async function Committees() {
         const hearings = events.filter((e) => e.committee_id === c.id);
         const seats = (roster.get(c.id) ?? []).sort((a, b) => Object.keys(SEATS).indexOf(a.member_role) - Object.keys(SEATS).indexOf(b.member_role));
         return (
-          <section key={c.id} aria-labelledby={`c-${c.id}`} className="space-y-4 rounded-xl border bg-card shadow-xs p-4">
+          <section key={c.id} aria-labelledby={`c-${c.id}`} className="space-y-4 rounded-sm border border-rule bg-card p-4">
             <header className="space-y-1">
               <h2 id={`c-${c.id}`} className="text-xl font-semibold">Committee on {c.name}</h2>
               <p className="text-sm text-muted-foreground">

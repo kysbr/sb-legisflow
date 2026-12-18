@@ -7,46 +7,82 @@ import { BARANGAYS, DEL_GALLEGO as geo, dms, MUNICIPAL_HALL, searchName, type Ba
 import { cn } from "@/lib/utils";
 
 /**
- * A 3D satellite map of Del Gallego that the page steers: each `stop` moves
- * the camera (the Philippines, Camarines Sur, the town, the Municipal Hall),
- * and `interactive` hands it to the visitor at the end. Before that it ignores
- * pointer input, so scrolling the page is never caught by the map.
+ * A 3D map of Del Gallego that the page drives with its scroll position:
+ * `setProgress(0)` shows the whole town, and the camera glides in through the
+ * barangays and the Poblacion to the Municipal Hall at `setProgress(3)`.
+ * Satellite imagery covers the wide views; closer in it gives way to a street
+ * map with buildings raised in 3D, and the hall raised in gold. `interactive`
+ * hands the map to the visitor; until then it ignores pointer input, so the
+ * page scrolls normally.
  *
  * Imagery: Sentinel-2 cloudless 2018 by EOX (CC BY-NC-SA 4.0, free for
- * non-commercial use such as this public records site). Elevation: Mapzen
- * terrain tiles on AWS Open Data. Label glyphs: OpenFreeMap. None needs a key.
- * The boundary and barangay points are stored with the app
- * (src/data/del-gallego.json).
+ * non-commercial use such as this public records site). Streets and
+ * buildings: OpenFreeMap (OpenStreetMap data). Elevation: Mapzen terrain
+ * tiles on AWS Open Data. None needs a key.
  */
 
-export type StopId = "ph" | "cs" | "dg" | "hall" | "free";
-export type MapApi = { show: (b: Barangay) => void };
+export type MapApi = { show: (b: Barangay) => void; setProgress: (p: number) => void };
 
 const IMAGERY = "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2018_3857/default/g/{z}/{y}/{x}.jpg";
 const TERRAIN = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png";
+const VECTOR = "https://tiles.openfreemap.org/planet";
 const GLYPHS = "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf";
 const NAVY = "#102a66";
 const BLUE = "#1d3f8f";
 const GOLD = "#f2c230";
-const EXAGGERATION = 1.8;
-const TOWN_VIEW = { pitch: 58, bearing: -12 };
+const LAND = "#eaeee6";
+const CASING = "#b3bfd3";
+const WATER = "#cfe3f5";
+const EXAGGERATION = 1.6;
 
 const [W, S, E, N] = geo.bbox as [number, number, number, number];
 
 type Camera = { center: [number, number]; zoom: number; pitch: number; bearing: number };
-const CAMERAS: Partial<Record<StopId, Camera>> = {
-  ph: { center: [121.9, 12.4], zoom: 4.3, pitch: 0, bearing: 0 },
-  cs: { center: [123.0, 13.65], zoom: 7.9, pitch: 45, bearing: -10 },
-  // Past about zoom 14 the 10 m satellite imagery turns soft.
-  hall: { center: [MUNICIPAL_HALL.lng, MUNICIPAL_HALL.lat], zoom: 13.6, pitch: 60, bearing: 24 },
-};
+
+/** Mercator y of a latitude, in world units (0..1). */
+function mercY(lat: number): number {
+  const r = (lat * Math.PI) / 180;
+  return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2;
+}
+
+/** The zoom at which Del Gallego's bounds fill a w × h pixel box (512 px world at zoom 0). */
+function fitZoom(w: number, h: number): number {
+  const dx = ((E - W) / 360) * 512;
+  const dy = (mercY(S) - mercY(N)) * 512;
+  return Math.log2(Math.min(Math.max(w, 120) / dx, Math.max(h, 120) / dy));
+}
+
+/** The four places the camera passes through: the town, its barangays, the Poblacion, the hall. */
+function keyframes(w: number, h: number): Camera[] {
+  const town = fitZoom(w, h) - 0.3;
+  return [
+    { center: [(W + E) / 2, (S + N) / 2], zoom: town, pitch: 25, bearing: 0 },
+    { center: [122.63, 13.912], zoom: town + 1.1, pitch: 50, bearing: -14 },
+    { center: [122.5912, 13.9245], zoom: 15, pitch: 58, bearing: 6 },
+    { center: [MUNICIPAL_HALL.lng, MUNICIPAL_HALL.lat], zoom: 17.3, pitch: 63, bearing: 30 },
+  ];
+}
+
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+
+/** The camera at a point between keyframes. The centre leads the zoom, so the target stays in view. */
+function cameraAt(frames: Camera[], p: number): Camera {
+  const clamped = Math.min(Math.max(p, 0), frames.length - 1);
+  const i = Math.min(Math.floor(clamped), frames.length - 2);
+  const t = clamped - i;
+  const tc = 1 - (1 - t) ** 2.2;
+  const [a, b] = [frames[i], frames[i + 1]];
+  return {
+    center: [lerp(a.center[0], b.center[0], tc), lerp(a.center[1], b.center[1], tc)],
+    zoom: lerp(a.zoom, b.zoom, t),
+    pitch: lerp(a.pitch, b.pitch, t),
+    bearing: lerp(a.bearing, b.bearing, t),
+  };
+}
 
 const PLACES: GeoJSON.FeatureCollection = {
   type: "FeatureCollection",
   features: [
-    { kind: "country", name: "PHILIPPINES", at: [121.3, 16.6] },
-    { kind: "city", name: "Manila", at: [120.98, 14.6] },
-    { kind: "city", name: "Naga City", at: [123.18, 13.62] },
     { kind: "water", name: "Ragay Gulf", at: [122.62, 13.77] },
     { kind: "region", name: "QUEZON", at: [122.4, 13.97] },
   ].map((p) => ({
@@ -56,12 +92,25 @@ const PLACES: GeoJSON.FeatureCollection = {
   })),
 };
 
+const HALL: GeoJSON.Feature = {
+  type: "Feature",
+  properties: { name: MUNICIPAL_HALL.name },
+  geometry: { type: "Polygon", coordinates: [MUNICIPAL_HALL.footprint] },
+};
+
 function buildStyle(): StyleSpecification {
   const fade = (from: number, to: number, value = 1): unknown => ["interpolate", ["linear"], ["zoom"], from, 0, to, value];
   const brgy = ["all", ["==", ["get", "kind"], "barangay"], ["!=", ["get", "center"], true]];
+  const road = (classes: string[], width: number[], color: string, id: string, minzoom = 12) => ({
+    id, type: "line", source: "streets", "source-layer": "transportation", minzoom,
+    filter: ["in", ["get", "class"], ["literal", classes]],
+    layout: { "line-join": "round", "line-cap": "round" },
+    paint: { "line-color": color, "line-width": ["interpolate", ["exponential", 1.6], ["zoom"], 12, width[0], 18, width[1]] },
+  });
+  const minor = ["minor", "service", "track", "path"];
+  const major = ["primary", "secondary", "tertiary", "trunk"];
   return {
     version: 8,
-    projection: { type: "globe" },
     glyphs: GLYPHS,
     sky: {
       "sky-color": "#8fc3ea",
@@ -70,70 +119,88 @@ function buildStyle(): StyleSpecification {
       "sky-horizon-blend": 0.7,
       "horizon-fog-blend": 0.6,
       "fog-ground-blend": 0.55,
-      "atmosphere-blend": ["interpolate", ["linear"], ["zoom"], 0, 1, 4, 1, 6, 0],
     },
     sources: {
       imagery: {
-        type: "raster",
-        tiles: [IMAGERY],
-        tileSize: 256,
-        maxzoom: 16,
+        type: "raster", tiles: [IMAGERY], tileSize: 256, maxzoom: 16,
         attribution:
           '<a href="https://s2maps.eu" target="_blank" rel="noopener">Sentinel-2 cloudless 2018</a> by EOX, CC BY-NC-SA 4.0 (contains modified Copernicus Sentinel data 2017–2018)',
       },
+      streets: { type: "vector", url: VECTOR,
+        attribution: '<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>' },
       terrain: { type: "raster-dem", tiles: [TERRAIN], encoding: "terrarium", tileSize: 256, maxzoom: 13,
         attribution: "Elevation: Mapzen terrain tiles (AWS Open Data)" },
       shade: { type: "raster-dem", tiles: [TERRAIN], encoding: "terrarium", tileSize: 256, maxzoom: 13 },
-      dg: { type: "geojson", data: geo as unknown as GeoJSON.FeatureCollection,
-        attribution: '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>' },
+      dg: { type: "geojson", data: geo as unknown as GeoJSON.FeatureCollection },
       places: { type: "geojson", data: PLACES },
+      hall: { type: "geojson", data: HALL },
     },
     terrain: { source: "terrain", exaggeration: EXAGGERATION },
     layers: [
-      { id: "space", type: "background", paint: { "background-color": NAVY } },
+      // Street map underneath, shown as the satellite layer fades out close in.
+      { id: "land", type: "background", paint: { "background-color": LAND } },
+      { id: "landcover", type: "fill", source: "streets", "source-layer": "landcover", minzoom: 11,
+        paint: { "fill-color": ["match", ["get", "class"], ["wood", "forest"], "#c9dcb8", "#d9e6cc"] } },
+      { id: "landuse", type: "fill", source: "streets", "source-layer": "landuse", minzoom: 12,
+        filter: ["in", ["get", "class"], ["literal", ["residential", "school", "commercial", "hospital", "cemetery", "religious"]]],
+        paint: { "fill-color": "#e4e1d6" } },
+      { id: "water", type: "fill", source: "streets", "source-layer": "water", minzoom: 11, paint: { "fill-color": WATER } },
+      { id: "waterway", type: "line", source: "streets", "source-layer": "waterway", minzoom: 12,
+        paint: { "line-color": WATER, "line-width": ["interpolate", ["linear"], ["zoom"], 12, 1, 18, 6] } },
+      road(minor, [1.2, 12], CASING, "road-minor-casing", 13),
+      road(major, [2.6, 22], "#c9a227", "road-major-casing"),
+      road(minor, [0.6, 9], "#ffffff", "road-minor", 13),
+      road(major, [1.6, 18], "#fbe7a1", "road-major"),
+      road(["rail"], [0.8, 3], "#9aa6bd", "rail"),
       { id: "imagery", type: "raster", source: "imagery",
-        paint: { "raster-saturation": 0.15, "raster-contrast": 0.12, "raster-brightness-min": 0.06, "raster-fade-duration": 250 } },
-      { id: "shade", type: "hillshade", source: "shade", minzoom: 8,
+        paint: { "raster-saturation": 0.15, "raster-contrast": 0.12, "raster-brightness-min": 0.06, "raster-fade-duration": 250,
+          "raster-opacity": ["interpolate", ["linear"], ["zoom"], 13.8, 1, 15.4, 0] } },
+      { id: "shade", type: "hillshade", source: "shade", minzoom: 8, maxzoom: 15,
         paint: { "hillshade-shadow-color": NAVY, "hillshade-highlight-color": "#ffffff", "hillshade-accent-color": BLUE,
           "hillshade-exaggeration": 0.18 } },
-      { id: "dg-mask", type: "fill", source: "dg", filter: ["==", ["get", "kind"], "mask"], minzoom: 8.5,
-        paint: { "fill-color": NAVY, "fill-opacity": fade(8.5, 10.5, 0.32) as number } },
-      { id: "dg-line-casing", type: "line", source: "dg", filter: ["==", ["get", "kind"], "boundary"], minzoom: 6,
+      { id: "dg-mask", type: "fill", source: "dg", filter: ["==", ["get", "kind"], "mask"], maxzoom: 14,
+        paint: { "fill-color": NAVY, "fill-opacity": 0.3 } },
+      { id: "dg-line-casing", type: "line", source: "dg", filter: ["==", ["get", "kind"], "boundary"],
         paint: { "line-color": NAVY, "line-width": 6, "line-opacity": 0.6 }, layout: { "line-join": "round" } },
-      { id: "dg-line", type: "line", source: "dg", filter: ["==", ["get", "kind"], "boundary"], minzoom: 6,
-        paint: { "line-color": GOLD, "line-width": ["interpolate", ["linear"], ["zoom"], 7, 1.5, 11, 3] },
+      { id: "dg-line", type: "line", source: "dg", filter: ["==", ["get", "kind"], "boundary"],
+        paint: { "line-color": GOLD, "line-width": ["interpolate", ["linear"], ["zoom"], 9, 2, 12, 3.5] },
         layout: { "line-join": "round" } },
-      { id: "dg-brgy", type: "circle", source: "dg", filter: brgy, minzoom: 9.5,
+      // Buildings in 3D, and the hall in gold.
+      { id: "buildings", type: "fill-extrusion", source: "streets", "source-layer": "building", minzoom: 14,
+        paint: {
+          "fill-extrusion-color": "#cdd7e6",
+          "fill-extrusion-height": ["max", ["coalesce", ["get", "render_height"], 0], 6],
+          "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
+          "fill-extrusion-opacity": fade(14, 15, 0.95) as number,
+          "fill-extrusion-vertical-gradient": true,
+        } },
+      { id: "hall", type: "fill-extrusion", source: "hall", minzoom: 13,
+        paint: { "fill-extrusion-color": GOLD, "fill-extrusion-height": 16, "fill-extrusion-base": 0,
+          "fill-extrusion-opacity": fade(13, 14) as number } },
+      { id: "street-label", type: "symbol", source: "streets", "source-layer": "transportation_name", minzoom: 15.5,
+        layout: { "text-field": ["get", "name"], "text-font": ["Noto Sans Regular"], "text-size": 12, "symbol-placement": "line" },
+        paint: { "text-color": "#4a5878", "text-halo-color": "#ffffff", "text-halo-width": 1.5 } },
+      { id: "dg-brgy", type: "circle", source: "dg", filter: brgy, minzoom: 10, maxzoom: 15,
         paint: {
           "circle-radius": ["interpolate", ["linear"], ["zoom"], 10, 4, 14, 8],
           "circle-color": "#ffffff",
           "circle-stroke-color": BLUE,
           "circle-stroke-width": 2,
           "circle-pitch-alignment": "map",
-          "circle-opacity": fade(9.5, 10.2) as number,
-          "circle-stroke-opacity": fade(9.5, 10.2) as number,
         } },
-      { id: "dg-brgy-label", type: "symbol", source: "dg", filter: brgy, minzoom: 10.3,
+      { id: "dg-brgy-label", type: "symbol", source: "dg", filter: brgy, minzoom: 10.6, maxzoom: 15,
         layout: {
           "text-field": ["get", "name"], "text-font": ["Noto Sans Bold"],
           "text-size": ["interpolate", ["linear"], ["zoom"], 10.5, 11, 14, 14],
           "text-offset": [0, 1], "text-anchor": "top", "text-optional": true,
         },
         paint: { "text-color": "#ffffff", "text-halo-color": NAVY, "text-halo-width": 1.6 } },
-      { id: "place-water", type: "symbol", source: "places", filter: ["==", ["get", "kind"], "water"], minzoom: 8.5,
+      { id: "place-water", type: "symbol", source: "places", filter: ["==", ["get", "kind"], "water"], maxzoom: 13,
         layout: { "text-field": ["get", "name"], "text-font": ["Noto Sans Italic"], "text-size": 14, "text-letter-spacing": 0.05 },
         paint: { "text-color": "#dcecf9", "text-halo-color": "rgba(16,42,102,0.6)", "text-halo-width": 1 } },
-      { id: "place-region", type: "symbol", source: "places", filter: ["==", ["get", "kind"], "region"], minzoom: 9,
+      { id: "place-region", type: "symbol", source: "places", filter: ["==", ["get", "kind"], "region"], maxzoom: 13,
         layout: { "text-field": ["get", "name"], "text-font": ["Noto Sans Bold"], "text-size": 12, "text-letter-spacing": 0.35 },
-        paint: { "text-color": "rgba(255,255,255,0.8)", "text-halo-color": "rgba(16,42,102,0.7)", "text-halo-width": 1 } },
-      { id: "place-country", type: "symbol", source: "places", filter: ["==", ["get", "kind"], "country"], minzoom: 2.5, maxzoom: 6.5,
-        layout: { "text-field": ["get", "name"], "text-font": ["Noto Sans Bold"], "text-size": 13, "text-letter-spacing": 0.4 },
-        paint: { "text-color": "#ffffff", "text-halo-color": "rgba(16,42,102,0.7)", "text-halo-width": 1.2 } },
-      { id: "place-city-dot", type: "circle", source: "places", filter: ["==", ["get", "kind"], "city"], minzoom: 3.5, maxzoom: 9.5,
-        paint: { "circle-radius": 3.5, "circle-color": "#ffffff", "circle-stroke-color": NAVY, "circle-stroke-width": 1.5 } },
-      { id: "place-city", type: "symbol", source: "places", filter: ["==", ["get", "kind"], "city"], minzoom: 3.5, maxzoom: 9.5,
-        layout: { "text-field": ["get", "name"], "text-font": ["Noto Sans Bold"], "text-size": 12, "text-anchor": "left", "text-offset": [0.7, 0] },
-        paint: { "text-color": "#ffffff", "text-halo-color": NAVY, "text-halo-width": 1.4 } },
+        paint: { "text-color": "rgba(255,255,255,0.85)", "text-halo-color": "rgba(16,42,102,0.7)", "text-halo-width": 1 } },
     ],
   } as StyleSpecification;
 }
@@ -155,32 +222,17 @@ function escapeHtml(s: string): string {
 function paddingFor(el: HTMLElement): Required<PaddingOptions> {
   const { width, height } = el.getBoundingClientRect();
   return width >= 768
-    ? { left: Math.min(480, width * 0.42), right: 40, top: 40, bottom: 40 }
-    : { left: 16, right: 16, top: 24, bottom: Math.round(height * 0.42) };
-}
-
-/** Mercator y of a latitude, in world units (0..1). */
-function mercY(lat: number): number {
-  const r = (lat * Math.PI) / 180;
-  return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2;
-}
-
-/** The zoom at which Del Gallego's bounds fill a w × h pixel box (512 px world at zoom 0). */
-function fitZoom(w: number, h: number): number {
-  const dx = ((E - W) / 360) * 512;
-  const dy = (mercY(S) - mercY(N)) * 512;
-  return Math.log2(Math.min(Math.max(w, 120) / dx, Math.max(h, 120) / dy));
+    ? { left: Math.min(640, width * 0.46), right: 40, top: 40, bottom: 40 }
+    : { left: 16, right: 16, top: 16, bottom: Math.round(height * 0.45) };
 }
 
 const HANDLERS = ["dragPan", "scrollZoom", "boxZoom", "dragRotate", "keyboard", "doubleClickZoom", "touchZoomRotate"] as const;
 
 export function DelGallegoMap({
-  stop,
   interactive,
   apiRef,
   className,
 }: {
-  stop: StopId;
   interactive: boolean;
   apiRef?: React.RefObject<MapApi | null>;
   className?: string;
@@ -189,7 +241,7 @@ export function DelGallegoMap({
   const mapRef = useRef<MapLibreMap | null>(null);
   const navRef = useRef<NavigationControl | null>(null);
   const popupRef = useRef<Popup | null>(null);
-  const reduceMotion = useRef(false);
+  const interactiveRef = useRef(interactive);
   const [state, setState] = useState<"loading" | "ready" | "unsupported" | "error">("loading");
 
   useEffect(() => {
@@ -200,42 +252,79 @@ export function DelGallegoMap({
       return;
     }
     let cancelled = false;
-    reduceMotion.current = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let resizeObserver: ResizeObserver | null = null;
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     import("maplibre-gl").then(({ default: maplibregl }) => {
       if (cancelled || !box.current) return;
+      const el = box.current;
+      const padding = paddingFor(el);
+      const size = () => {
+        const r = el.getBoundingClientRect();
+        const p = paddingFor(el);
+        return keyframes(r.width - p.left - p.right, r.height - p.top - p.bottom);
+      };
+      let frames = size();
+      let progress = 0;
+      let queued = false;
+
       const map = new maplibregl.Map({
-        container: box.current,
+        container: el,
         style: buildStyle(),
-        ...(CAMERAS.ph as Camera),
-        minZoom: 0.6,
-        maxZoom: 16.5,
+        ...frames[0],
+        minZoom: 8,
+        maxZoom: 18.5,
         maxPitch: 75,
         cooperativeGestures: true,
         attributionControl: { compact: true },
       });
       mapRef.current = map;
+      map.setPadding(padding);
+      map.jumpTo(frames[0]);
       for (const h of HANDLERS) map[h].disable();
       navRef.current = new maplibregl.NavigationControl({ visualizePitch: true });
 
+      const render = () => {
+        queued = false;
+        if (interactiveRef.current) return;
+        // With reduced motion, the camera jumps between the four places instead of gliding.
+        map.jumpTo(cameraAt(frames, reduceMotion ? Math.round(progress) : progress));
+      };
+      const setProgress = (p: number) => {
+        progress = p;
+        if (!queued) {
+          queued = true;
+          requestAnimationFrame(render);
+        }
+      };
+
+      resizeObserver = new ResizeObserver(() => {
+        map.setPadding(paddingFor(el));
+        frames = size();
+        setProgress(progress);
+      });
+      resizeObserver.observe(el);
+
       // A gold point with a boxed label on the Municipal Hall. It names the
       // town from afar, the Poblacion closer in, and the hall up close.
-      const el = document.createElement("div");
-      el.className = "dg-callout";
-      el.setAttribute("aria-hidden", "true");
-      el.innerHTML =
+      const callout = document.createElement("div");
+      callout.className = "dg-callout";
+      callout.setAttribute("aria-hidden", "true");
+      callout.innerHTML =
         '<span class="dg-callout-ring"></span><span class="dg-callout-dot"></span>' +
         '<span class="dg-callout-line"></span><span class="dg-callout-box"></span>';
-      new maplibregl.Marker({ element: el, anchor: "center" }).setLngLat([MUNICIPAL_HALL.lng, MUNICIPAL_HALL.lat]).addTo(map);
-      const label = el.querySelector(".dg-callout-box") as HTMLElement;
+      new maplibregl.Marker({ element: callout, anchor: "center" }).setLngLat([MUNICIPAL_HALL.lng, MUNICIPAL_HALL.lat]).addTo(map);
+      const label = callout.querySelector(".dg-callout-box") as HTMLElement;
       const coords = dms(MUNICIPAL_HALL.lat, MUNICIPAL_HALL.lng);
+      let shown = "";
       const relabel = () => {
         const z = map.getZoom();
-        label.innerHTML =
-          z >= 13.5 ? `<b>Municipal Hall</b>Poblacion · ${coords}` : z >= 9.5 ? `<b>Poblacion</b>${coords}` : `<b>Del Gallego</b>${coords}`;
+        const next =
+          z >= 15.8 ? `<b>Municipal Hall</b>Office of the SB Secretary` : z >= 12.5 ? `<b>Poblacion</b>${coords}` : `<b>Del Gallego</b>${coords}`;
+        if (next !== shown) label.innerHTML = shown = next;
       };
       relabel();
-      map.on("zoomend", relabel);
+      map.on("zoom", relabel);
 
       const popup = new maplibregl.Popup({ closeButton: true, maxWidth: "260px", offset: 12 });
       popupRef.current = popup;
@@ -247,10 +336,9 @@ export function DelGallegoMap({
               `<a class="dg-popup-link" href="/browse?q=${encodeURIComponent(searchName(b))}">Search records about ${escapeHtml(searchName(b))} →</a>`,
           )
           .addTo(map);
-        map.flyTo({ center: [b.lng, b.lat], zoom: Math.max(map.getZoom(), 12.6), pitch: TOWN_VIEW.pitch,
-          duration: reduceMotion.current ? 0 : 1400 });
+        map.flyTo({ center: [b.lng, b.lat], zoom: 13, pitch: 55, duration: reduceMotion ? 0 : 1600 });
       };
-      if (apiRef) apiRef.current = { show };
+      if (apiRef) apiRef.current = { show, setProgress };
 
       map.on("error", (e) => {
         // A missing tile is not fatal; a style that fails to load is.
@@ -266,13 +354,15 @@ export function DelGallegoMap({
           if (b) show(b);
         });
         // Start with the credits folded into the (i) button; they open on tap.
-        box.current?.querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show");
+        el.querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show");
         setState("ready");
+        setProgress(progress);
       });
     }).catch(() => setState("error"));
 
     return () => {
       cancelled = true;
+      resizeObserver?.disconnect();
       popupRef.current?.remove();
       mapRef.current?.remove();
       mapRef.current = null;
@@ -280,35 +370,9 @@ export function DelGallegoMap({
     };
   }, [apiRef]);
 
-  // Move to the current stop.
+  // Hand the map over at the end, and take it back when the visitor scrolls up.
   useEffect(() => {
-    const map = mapRef.current;
-    if (state !== "ready" || !map || !box.current) return;
-    const padding = paddingFor(box.current);
-    const duration = reduceMotion.current ? 0 : 2400;
-    popupRef.current?.remove();
-    const cam = CAMERAS[stop];
-    if (cam) {
-      map.flyTo({ ...cam, padding, duration, essential: false, curve: 1.5 });
-      return;
-    }
-    // fitBounds and cameraForBounds land far too wide on the globe, so work
-    // out the flat Web Mercator zoom that fits the padded area, then tilt.
-    const { width, height } = box.current.getBoundingClientRect();
-    map.flyTo({
-      center: [(W + E) / 2, (S + N) / 2 - 0.015],
-      // The tilt enlarges the near side, so back off half a zoom level.
-      zoom: fitZoom(width - padding.left - padding.right, height - padding.top - padding.bottom) - 0.5,
-      ...TOWN_VIEW,
-      padding,
-      duration,
-      essential: false,
-      curve: 1.5,
-    });
-  }, [stop, state]);
-
-  // Hand the map over at the last stop, and take it back when the visitor scrolls up.
-  useEffect(() => {
+    interactiveRef.current = interactive;
     const map = mapRef.current;
     const nav = navRef.current;
     if (state !== "ready" || !map || !nav) return;
@@ -317,7 +381,10 @@ export function DelGallegoMap({
       else map[h].disable();
     }
     if (interactive && !map.hasControl(nav)) map.addControl(nav, "bottom-right");
-    if (!interactive && map.hasControl(nav)) map.removeControl(nav);
+    if (!interactive) {
+      if (map.hasControl(nav)) map.removeControl(nav);
+      popupRef.current?.remove();
+    }
   }, [interactive, state]);
 
   return (
@@ -328,7 +395,7 @@ export function DelGallegoMap({
           ref={box}
           className="h-full w-full"
           role="region"
-          aria-label="Satellite map of Del Gallego, Camarines Sur. It moves with the captions on this page; the list of barangays has the same places."
+          aria-label="3D map of Del Gallego, Camarines Sur, that moves from the whole town to the Municipal Hall as you scroll. The list of barangays has the same places."
         />
       </div>
       {state !== "ready" && (

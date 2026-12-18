@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Edit event" };
 export default function EditEventPage({ params }: PageProps<"/console/calendar/[id]/edit">) {
   return (
     <div className="max-w-4xl space-y-6">
-      <h1 className="text-2xl font-bold tracking-tight text-navy">Edit or reschedule</h1>
+      <h1 className="text-2xl font-semibold text-navy">Edit or reschedule</h1>
       <Suspense fallback={<p className="text-muted-foreground">Loading…</p>}>
         <EditEvent params={params} />
       </Suspense>
@@ -26,7 +26,7 @@ async function EditEvent({ params }: { params: PageProps<"/console/calendar/[id]
   if (!event) notFound();
   if (event.status === "cancelled") {
     return (
-      <p className="rounded-lg border bg-muted p-4">
+      <p className="rounded-sm border bg-muted p-4">
         This event was cancelled and cannot be changed. <Link href="/console/calendar/new" className="text-primary underline underline-offset-4">Schedule a new one</Link> instead.
       </p>
     );

@@ -15,7 +15,7 @@ export default function MembersNotificationsPage() {
   return (
     <div className="max-w-3xl space-y-6">
       <div className="space-y-1">
-        <h1 className="text-2xl font-bold tracking-tight text-navy">Notifications</h1>
+        <h1 className="text-2xl font-semibold text-navy">Notifications</h1>
         <p className="text-muted-foreground">New referrals, invitations and their changes, and status changes on matters you follow.</p>
       </div>
       <Suspense fallback={<p className="text-muted-foreground">Loading…</p>}>
@@ -48,9 +48,9 @@ async function Notices() {
       </div>
 
       {notices.length === 0 ? (
-        <p className="rounded-lg border border-dashed p-6 text-center text-muted-foreground">No notifications yet.</p>
+        <p className="border-y border-dashed border-rule py-6 text-muted-foreground">No notifications yet.</p>
       ) : (
-        <ul className="divide-y rounded-xl border bg-card shadow-xs">
+        <ul className="divide-y rounded-sm border border-rule bg-card">
           {notices.map((n) => {
             const Icon = n.event_id ? CalendarDays : n.matter_id ? FileText : Bell;
             return (
@@ -63,7 +63,7 @@ async function Notices() {
                   <span className="min-w-0 flex-1 space-y-0.5">
                     <span className="flex flex-wrap items-center gap-2">
                       <span className={cn(!n.read_at && "font-semibold")}>{noticeTitle(n)}</span>
-                      {!n.read_at && <span className="rounded-full bg-highlight px-2 text-xs font-medium text-highlight-foreground">New</span>}
+                      {!n.read_at && <span className="rounded-sm bg-highlight px-2 text-xs font-medium text-highlight-foreground">New</span>}
                     </span>
                     {n.body && <span className="block truncate text-primary">{n.body}</span>}
                     {n.type === "status_changed" && typeof n.data.note === "string" && n.data.note && (
@@ -78,7 +78,7 @@ async function Notices() {
         </ul>
       )}
 
-      <section aria-labelledby="email-pref" className="space-y-2 rounded-xl border bg-card shadow-xs p-4">
+      <section aria-labelledby="email-pref" className="space-y-2 rounded-sm border border-rule bg-card p-4">
         <h2 id="email-pref" className="flex items-center gap-2 font-semibold"><Mail aria-hidden="true" className="size-5" /> Email</h2>
         <p className="text-sm">
           {emailOn

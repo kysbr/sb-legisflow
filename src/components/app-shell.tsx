@@ -10,8 +10,9 @@ type NavItem = { href: string; label: string; exact?: boolean };
 
 /**
  * Signed-in layout shared by the Secretary Console and the Members Portal:
- * a white sidebar on wide screens, a scrollable top bar on phones, on a soft
- * blue-grey page so the white cards stand out.
+ * a white sidebar on wide screens and a scrollable top bar on phones, both
+ * capped with the gold rule used across the site. Surfaces are separated by
+ * thin rules, not shadows.
  */
 export function AppShell({
   title,
@@ -31,24 +32,23 @@ export function AppShell({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex min-h-full flex-1 flex-col bg-muted md:flex-row">
-      <aside className="flex flex-col border-b border-sidebar-border bg-sidebar text-sidebar-foreground shadow-xs print:hidden md:sticky md:top-0 md:h-screen md:w-64 md:shrink-0 md:border-r md:border-b-0">
-        <div aria-hidden="true" className="h-1 bg-gradient-to-r from-primary via-primary to-highlight" />
+    <div className="flex min-h-full flex-1 flex-col bg-background md:flex-row">
+      <aside className="flex flex-col border-t-4 border-b border-t-highlight border-b-rule bg-sidebar text-sidebar-foreground print:hidden md:sticky md:top-0 md:h-screen md:w-64 md:shrink-0 md:border-r md:border-b-0 md:border-r-rule">
         <div className="flex items-center gap-3 border-b border-sidebar-border px-4 py-3">
           <Seal className="size-10" />
           <Link href="/" className="leading-tight">
-            <span className="block text-sm font-bold text-navy">{t.org.system}</span>
+            <span className="block font-serif text-base font-semibold text-navy">{t.org.system}</span>
             <span className="block text-xs text-muted-foreground">{title}</span>
           </Link>
           {unread !== undefined && (
             <Link
               href="/members/notifications"
-              className="relative ml-auto grid size-10 place-items-center rounded-full text-navy hover:bg-sidebar-accent"
+              className="relative ml-auto grid size-10 place-items-center rounded-sm text-navy hover:bg-sidebar-accent"
               aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}
             >
               <Bell aria-hidden="true" className="size-5" />
               {unread > 0 && (
-                <span aria-hidden="true" className="absolute top-1 right-1 grid min-w-5 place-items-center rounded-full bg-highlight px-1 text-xs font-semibold text-highlight-foreground">
+                <span aria-hidden="true" className="absolute top-1 right-1 grid min-w-5 place-items-center rounded-sm bg-highlight px-1 text-xs font-semibold text-highlight-foreground">
                   {unread > 99 ? "99+" : unread}
                 </span>
               )}
@@ -57,15 +57,15 @@ export function AppShell({
         </div>
         <nav
           aria-label={title}
-          className="flex gap-1 overflow-x-auto px-2 py-2 md:flex-1 md:flex-col md:overflow-visible"
+          className="flex overflow-x-auto px-2 md:flex-1 md:flex-col md:gap-0.5 md:overflow-visible md:px-0 md:py-3"
         >
           {nav.map((item) => (
             <NavLink
               key={item.href}
               href={item.href}
               exact={item.exact}
-              className="rounded-lg px-3 py-2.5 text-sm font-medium whitespace-nowrap text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-              activeClassName="bg-sidebar-accent font-semibold text-primary shadow-[inset_3px_0_0_var(--sidebar-primary)]"
+              className="border-b-[3px] border-transparent px-3 py-2.5 text-sm font-medium whitespace-nowrap text-sidebar-foreground/80 hover:text-navy md:border-b-0 md:border-l-[3px] md:hover:border-rule"
+              activeClassName="border-sidebar-primary font-semibold text-navy md:border-sidebar-primary md:hover:border-sidebar-primary"
             >
               {item.label}
             </NavLink>

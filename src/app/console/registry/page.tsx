@@ -21,7 +21,7 @@ export default function RegistryPage({ searchParams }: PageProps<"/console/regis
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="space-y-1">
-          <h1 className="text-2xl font-bold tracking-tight text-navy">Legislative Registry</h1>
+          <h1 className="text-2xl font-semibold text-navy">Legislative Registry</h1>
           <p className="text-muted-foreground">Every matter under its Legislative Tracking Number.</p>
         </div>
         <Link href="/console/matters/new" className={cn(buttonVariants(), "h-11 px-4")}>New matter</Link>
@@ -46,7 +46,7 @@ async function Registry({ searchParams }: { searchParams: PageProps<"/console/re
 
   return (
     <>
-      <form className="grid gap-3 rounded-xl border bg-card shadow-xs p-4 sm:grid-cols-2 lg:grid-cols-6" role="search">
+      <form className="grid gap-3 rounded-sm border border-rule bg-card p-4 sm:grid-cols-2 lg:grid-cols-6" role="search">
         <label className="space-y-1 sm:col-span-2">
           <span className="text-sm font-medium">Search</span>
           <input name="q" defaultValue={f.q} placeholder="LTN, subject or source" className={inputClass} />
@@ -83,9 +83,9 @@ async function Registry({ searchParams }: { searchParams: PageProps<"/console/re
       </div>
 
       {rows.length === 0 ? (
-        <p className="rounded-lg border border-dashed p-6 text-center text-muted-foreground">No matters match these filters.</p>
+        <p className="border-y border-dashed border-rule py-6 text-muted-foreground">No matters match these filters.</p>
       ) : (
-        <div className="overflow-x-auto rounded-lg border">
+        <div className="overflow-x-auto rounded-sm border">
           <table className="w-full min-w-[56rem] text-left text-sm">
             <caption className="sr-only">Legislative Registry</caption>
             <thead className="bg-muted">

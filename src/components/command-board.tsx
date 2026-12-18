@@ -23,7 +23,8 @@ export function CommandBoard({ board, portal, name }: { board: Board; portal: Po
         <h2 id="counts" className="text-lg font-semibold">
           Matters by stage <span className="font-normal text-muted-foreground">· {board.open} open</span>
         </h2>
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        {/* One ruled table of counts, not a grid of separate cards. */}
+        <ul className="grid grid-cols-2 border-t border-l border-rule sm:grid-cols-3 lg:grid-cols-5">
           {BOARD_GROUPS.map((g) => {
             const inner = (
               <>
@@ -32,11 +33,11 @@ export function CommandBoard({ board, portal, name }: { board: Board; portal: Po
                 <span className="block text-xs text-muted-foreground">{g.codes.join(" · ")}</span>
               </>
             );
-            const box = "block h-full rounded-xl border bg-card shadow-xs p-3";
+            const box = "block h-full p-3";
             return (
-              <li key={g.key}>
+              <li key={g.key} className="border-r border-b border-rule">
                 {portal === "console" ? (
-                  <Link href={`/console/registry?group=${g.key}`} className={cn(box, "hover:border-primary hover:bg-accent")}>{inner}</Link>
+                  <Link href={`/console/registry?group=${g.key}`} className={cn(box, "hover:bg-accent focus-visible:bg-accent focus-visible:outline-none")}>{inner}</Link>
                 ) : (
                   <div className={box}>{inner}</div>
                 )}
@@ -46,7 +47,7 @@ export function CommandBoard({ board, portal, name }: { board: Board; portal: Po
         </ul>
       </section>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-x-12 gap-y-10 lg:grid-cols-2">
         <Panel title="Overdue" count={board.overdueMatters.length + board.overdueActions.length} tone="red">
           {board.overdueMatters.length + board.overdueActions.length === 0 ? (
             <Empty>Nothing is overdue.</Empty>
@@ -135,7 +136,7 @@ export function QuarterTable({ quarters }: { quarters: QuarterIndicators[] }) {
   return (
     <section aria-labelledby="quarters" className="space-y-3">
       <h2 id="quarters" className="text-lg font-semibold">Quarterly indicators</h2>
-      <div className="overflow-x-auto rounded-xl border bg-card shadow-xs">
+      <div className="overflow-x-auto rounded-sm border border-rule bg-card">
         <table className="w-full min-w-[36rem] text-left text-sm">
           <caption className="sr-only">Ordinances enacted, resolutions adopted, hearings held and average processing time per quarter</caption>
           <thead className="border-b bg-muted/50">
@@ -173,11 +174,11 @@ export function QuarterTable({ quarters }: { quarters: QuarterIndicators[] }) {
 
 function Panel({ title, count, tone, className, children }: { title: string; count: number; tone?: "red"; className?: string; children: React.ReactNode }) {
   return (
-    <section className={cn("space-y-2 rounded-xl border bg-card shadow-xs p-4", tone === "red" && count > 0 && "border-red-300", className)} aria-label={title}>
+    <section className={cn("space-y-2 border-t-2 border-navy pt-3", tone === "red" && count > 0 && "border-red-700", className)} aria-label={title}>
       <h2 className="font-semibold">
         {title}
         {count > 0 && (
-          <span className={cn("ml-2 rounded-full px-2 py-0.5 text-sm", tone === "red" ? "bg-red-100 text-red-900" : "bg-muted")}>{count}</span>
+          <span className={cn("ml-2 rounded-sm px-2 py-0.5 text-sm", tone === "red" ? "bg-red-100 text-red-900" : "bg-muted")}>{count}</span>
         )}
       </h2>
       {children}

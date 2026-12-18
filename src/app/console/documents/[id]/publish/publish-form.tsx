@@ -28,7 +28,7 @@ export function PublishForm({
   return (
     <form action={action} className="space-y-6">
       <input type="hidden" name="id" value={id} />
-      <section className="grid gap-4 rounded-xl border bg-card shadow-xs p-4 sm:grid-cols-2">
+      <section className="grid gap-4 rounded-sm border border-rule bg-card p-4 sm:grid-cols-2">
         <h2 className="font-semibold sm:col-span-2">Details shown on the public site</h2>
         <Field id="title" label="Title" required className="sm:col-span-2">
           <input id="title" name="title" defaultValue={values.title} required className={inputClass} />
@@ -62,7 +62,7 @@ export function PublishForm({
         </Field>
       </section>
 
-      <fieldset className="space-y-3 rounded-xl border bg-card shadow-xs p-4">
+      <fieldset className="space-y-3 rounded-sm border border-rule bg-card p-4">
         <legend className="px-1 font-semibold">Quality check</legend>
         {QC.map((q) => (
           <label key={q.key} className="flex items-center gap-3">

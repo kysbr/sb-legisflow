@@ -48,7 +48,7 @@ export function EventList({
   extra?: (e: EventRow) => React.ReactNode;
 }) {
   if (events.length === 0) {
-    return <p className="rounded-lg border border-dashed p-6 text-center text-muted-foreground">{empty}</p>;
+    return <p className="border-y border-dashed border-rule py-6 text-muted-foreground">{empty}</p>;
   }
   const days = new Map<string, EventRow[]>();
   for (const e of events) {
@@ -60,7 +60,7 @@ export function EventList({
       {[...days.entries()].map(([day, list]) => (
         <section key={day} aria-label={longDay(list[0].starts_at)} className="space-y-2">
           <h3 className="text-sm font-semibold text-muted-foreground">{longDay(list[0].starts_at)}</h3>
-          <ul className="divide-y rounded-xl border bg-card shadow-xs">
+          <ul className="divide-y rounded-sm border border-rule bg-card">
             {list.map((e) => (
               <li key={e.id} className="space-y-2 p-4">
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -170,11 +170,11 @@ export function MonthGrid({ month, events, basePath, today }: { month: string; e
 export function ViewTabs({ view, listHref, monthHref }: { view: "list" | "month"; listHref: string; monthHref: string }) {
   const tab = "inline-flex h-10 items-center rounded-md px-4 text-sm font-medium";
   return (
-    <nav aria-label="Calendar view" className="inline-flex gap-1 rounded-lg border bg-muted p-1">
+    <nav aria-label="Calendar view" className="inline-flex gap-1 rounded-sm border bg-muted p-1">
       <Link href={listHref} aria-current={view === "list" ? "page" : undefined}
-        className={cn(tab, view === "list" ? "bg-background shadow-xs" : "text-muted-foreground hover:text-foreground")}>List</Link>
+        className={cn(tab, view === "list" ? "bg-background ring-1 ring-rule" : "text-muted-foreground hover:text-foreground")}>List</Link>
       <Link href={monthHref} aria-current={view === "month" ? "page" : undefined}
-        className={cn(tab, view === "month" ? "bg-background shadow-xs" : "text-muted-foreground hover:text-foreground")}>Month</Link>
+        className={cn(tab, view === "month" ? "bg-background ring-1 ring-rule" : "text-muted-foreground hover:text-foreground")}>Month</Link>
     </nav>
   );
 }

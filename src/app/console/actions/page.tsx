@@ -17,7 +17,7 @@ export default function ConsoleActionsPage({ searchParams }: PageProps<"/console
   return (
     <div className="space-y-6">
       <div className="space-y-1">
-        <h1 className="text-2xl font-bold tracking-tight text-navy">Actions &amp; deadlines</h1>
+        <h1 className="text-2xl font-semibold text-navy">Actions &amp; deadlines</h1>
         <p className="text-muted-foreground">
           Every action has an owner and a deadline. Add actions from a matter&apos;s page.
         </p>
@@ -57,7 +57,7 @@ async function Actions({ searchParams }: { searchParams: PageProps<"/console/act
         ))}
       </nav>
 
-      <form className="flex flex-wrap items-end gap-3 rounded-xl border bg-card shadow-xs p-4" role="search">
+      <form className="flex flex-wrap items-end gap-3 rounded-sm border border-rule bg-card p-4" role="search">
         <input type="hidden" name="view" value={view} />
         <label className="space-y-1">
           <span className="text-sm font-medium">Owner</span>
@@ -84,9 +84,9 @@ async function Actions({ searchParams }: { searchParams: PageProps<"/console/act
         {items.length} {items.length === 1 ? "action" : "actions"}
       </p>
       {items.length === 0 ? (
-        <p className="rounded-lg border border-dashed p-6 text-center text-muted-foreground">No actions here.</p>
+        <p className="border-y border-dashed border-rule py-6 text-muted-foreground">No actions here.</p>
       ) : (
-        <section className="rounded-xl border bg-card shadow-xs px-4" aria-label="Actions">
+        <section className="rounded-sm border border-rule bg-card px-4" aria-label="Actions">
           <ActionList items={items} name={name} href={(a) => `/console/actions/${a.id}`} matterHref={(a) => `/console/matters/${a.ltn}`} />
         </section>
       )}

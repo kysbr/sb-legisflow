@@ -61,6 +61,8 @@
 }
 
 :root {
+  /* Height of the sticky public header; set by <StickyHeader>. */
+  --header-h: 0px;
   /*
    * Colours from the seal of the Municipality of Del Gallego: the royal blue
    * ring, the gold border of the shield, and its sky blue. White background,

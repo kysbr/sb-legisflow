@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Field, FormMessage, checkboxClass, inputClass, selectClass, textareaClass } from "@/components/form";
 import { STATUS, STATUS_CODES, type StatusCode } from "@/lib/status";
 import { PRIORITIES, type Person, type Priority } from "@/lib/types";
-import { addComment, changeStatus, updateTracking, type FormState } from "../actions";
+import { changeStatus, updateTracking, type FormState } from "../actions";
 
 type Ids = { matterId: string; ltn: string };
 
@@ -86,21 +86,6 @@ export function TrackingForm({
       <FormMessage state={state} />
       <Button type="submit" variant="outline" disabled={pending} className="h-11 w-full">
         {pending ? "Saving…" : "Save tracking details"}
-      </Button>
-    </form>
-  );
-}
-
-export function CommentForm(ids: Ids) {
-  const [state, action, pending] = useActionState<FormState, FormData>(addComment, {});
-  return (
-    <form action={action} className="space-y-2" key={state.ok}>
-      <Hidden {...ids} />
-      <label htmlFor="comment" className="sr-only">Add a comment</label>
-      <textarea id="comment" name="body" placeholder="Add a comment" className={textareaClass} />
-      <FormMessage state={state} />
-      <Button type="submit" variant="outline" disabled={pending} className="h-10">
-        {pending ? "Posting…" : "Post comment"}
       </Button>
     </form>
   );

@@ -57,3 +57,18 @@ export const TONE_CLASSES: Record<Tone, string> = {
   success: "bg-emerald-50 text-emerald-900 border-emerald-300",
   done: "bg-zinc-100 text-zinc-700 border-zinc-300",
 };
+
+/** The member-facing flow from the plan, and which status codes belong to each step. */
+export const STAGES: { label: string; codes: StatusCode[] }[] = [
+  { label: "Received", codes: ["REC", "VAL", "RTR"] },
+  { label: "Referred", codes: ["REF", "ACK"] },
+  { label: "Committee study", codes: ["REV", "STD"] },
+  { label: "Hearing", codes: ["HEA"] },
+  { label: "Committee report", codes: ["REP"] },
+  { label: "Session", codes: ["SES"] },
+  { label: "Approved", codes: ["APP"] },
+  { label: "Signature", codes: ["SIG"] },
+  { label: "Mayoral action", codes: ["MAY"] },
+  { label: "Released", codes: ["REL"] },
+  { label: "Archived", codes: ["ARC"] },
+];

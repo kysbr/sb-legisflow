@@ -5,7 +5,8 @@ import type { ActionItem } from "@/lib/action-items";
 import {
   DONE_CODES, averageDays, countGroups, monthStart, recentQuarters, weekRange, type BoardGroupKey, type Quarter,
 } from "@/lib/board-groups";
-import { listEvents, type EventRow } from "@/lib/events";
+import type { EventRow } from "@/lib/events";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import type { StatusCode } from "@/lib/status";
 
 /**
@@ -29,26 +30,34 @@ export type Board = {
   events: EventRow[];
 };
 
-export async function getBoard(): Promise<Board | null> {
-  const supabase = await createClient();
+/**
+ * `db` lets the daily job read with the service role; `hideRestricted` then
+ * leaves out restricted matters for readers who may not see them.
+ */
+export async function getBoard(opts: { db?: SupabaseClient; hideRestricted?: boolean } = {}): Promise<Board | null> {
+  const supabase = opts.db ?? (await createClient());
   if (!supabase) return null;
   await io(); // "now" is read per request
   const now = new Date();
   const week = weekRange(now);
 
   const [matters, flags, finished, actions, events] = await Promise.all([
-    supabase.from("matters").select("id, ltn, subject, status_code, target_date, responsible_user_id, waiting_external").limit(10000),
+    supabase.from("matters").select("id, ltn, subject, status_code, target_date, responsible_user_id, waiting_external, access_level").limit(10000),
     supabase.from("matter_flags").select("matter_id, flag, days_left").not("flag", "is", null).limit(10000),
     supabase.from("status_history").select("matter_id").in("to_code", DONE_CODES as string[]).gte("changed_at", monthStart(now)).limit(10000),
     supabase.from("action_overview").select("*").is("completed_at", null).or("flag.eq.red,waiting_external.eq.true").limit(1000),
-    listEvents(week.from, week.to),
+    supabase.from("events").select("id, type, title, starts_at, ends_at, venue, online_link, status, committee_id")
+      .gte("starts_at", week.from).lt("starts_at", week.to).order("starts_at").limit(500),
   ]);
 
   const flagOf = new Map((flags.data ?? []).map((f) => [f.matter_id as string, f as { flag: string; days_left: number | null }]));
-  const rows = ((matters.data ?? []) as Omit<BoardMatter, "days_left">[]).map((m) => ({ ...m, days_left: flagOf.get(m.id)?.days_left ?? null }));
+  const visible = ((matters.data ?? []) as (Omit<BoardMatter, "days_left"> & { access_level: string })[])
+    .filter((m) => !opts.hideRestricted || m.access_level !== "restricted");
+  const allowed = new Set(visible.map((m) => m.id));
+  const rows = visible.map((m) => ({ ...m, days_left: flagOf.get(m.id)?.days_left ?? null }));
   const finishedIds = new Set((finished.data ?? []).map((r) => r.matter_id as string));
   const openRows = rows.filter((m) => !DONE_CODES.includes(m.status_code));
-  const acts = (actions.data ?? []) as ActionItem[];
+  const acts = ((actions.data ?? []) as ActionItem[]).filter((a) => allowed.has(a.matter_id));
   const byDeadline = (a: { days_left: number | null }, b: { days_left: number | null }) => (a.days_left ?? 0) - (b.days_left ?? 0);
 
   return {
@@ -59,7 +68,7 @@ export async function getBoard(): Promise<Board | null> {
     // Overdue items are already listed above, so these are the ones still in time.
     waitingMatters: openRows.filter((m) => m.waiting_external && flagOf.get(m.id)?.flag !== "red").sort((a, b) => a.ltn.localeCompare(b.ltn)),
     waitingActions: acts.filter((a) => a.waiting_external && a.flag !== "red"),
-    events: events.filter((e) => e.status !== "cancelled"),
+    events: ((events.data ?? []) as EventRow[]).filter((e) => e.status !== "cancelled"),
   };
 }
 

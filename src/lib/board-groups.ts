@@ -61,6 +61,22 @@ export function manilaMidnight(date: string): string {
   return new Date(Date.parse(`${date}T00:00:00+08:00`)).toISOString();
 }
 
+/** Day of the week in Manila: Monday 0 … Sunday 6. */
+export function manilaWeekday(at: Date): number {
+  return (new Date(`${manilaDate(at)}T00:00:00Z`).getUTCDay() + 6) % 7;
+}
+
+/** ISO 8601 week of a yyyy-mm-dd date, e.g. "2026-W51". */
+export function isoWeek(date: string): string {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7) + 3); // Thursday decides the year
+  const year = d.getUTCFullYear();
+  const jan4 = new Date(Date.UTC(year, 0, 4));
+  jan4.setUTCDate(jan4.getUTCDate() - ((jan4.getUTCDay() + 6) % 7) + 3); // Thursday of week 1
+  const week = 1 + Math.round((d.getTime() - jan4.getTime()) / (7 * 86400_000));
+  return `${year}-W${String(week).padStart(2, "0")}`;
+}
+
 export function monthStart(at: Date): string {
   return manilaMidnight(`${manilaDate(at).slice(0, 7)}-01`);
 }

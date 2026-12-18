@@ -2,8 +2,8 @@ import { NextResponse } from "next/server";
 import { processOutbox } from "@/lib/email/outbox";
 
 /**
- * Daily safety net for email (see vercel.json): sends anything the
- * after-action send missed. Vercel calls it with the CRON_SECRET.
+ * Sends queued emails now. The daily job (/api/cron/daily) does this too;
+ * this route is for sending by hand. Needs the CRON_SECRET.
  */
 export async function GET(request: Request) {
   const secret = process.env.CRON_SECRET;

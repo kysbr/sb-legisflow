@@ -2,7 +2,7 @@ import "server-only";
 import { createServiceClient } from "@/lib/supabase/service";
 import { STATUS, type StatusCode } from "@/lib/status";
 import { emailConfigured, sendEmail } from "./send";
-import { renderEmail, type EmailEvent, type EmailInput } from "./templates";
+import { renderEmail, type EmailEvent, type EmailInput, type ReminderItem } from "./templates";
 
 /**
  * Sends queued emails: notices to SB members and staff (one per notification
@@ -58,6 +58,22 @@ const pause = () => new Promise((r) => setTimeout(r, PAUSE_MS));
 const dayFmt = new Intl.DateTimeFormat("en-PH", { timeZone: "Asia/Manila", weekday: "short", month: "long", day: "numeric", year: "numeric" });
 /** "Mon, January 5, 2027" from a yyyy-mm-dd date, or null. */
 const dateLabel = (d: unknown) => (typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d) ? dayFmt.format(new Date(`${d}T12:00:00+08:00`)) : null);
+/** A queued reminder notice's data, ready for the email. */
+export function reminderItem(d: Record<string, unknown>): ReminderItem {
+  const stage = String(d.stage ?? "");
+  return {
+    kind: d.kind === "matter" ? "matter" : "action",
+    stage: stage.startsWith("overdue") ? "overdue" : stage === "today" ? "today" : "soon",
+    daysLeft: Number(d.days_left ?? 0),
+    deadline: dateLabel(d.deadline) ?? String(d.deadline),
+    ltn: String(d.ltn ?? ""),
+    subject: String(d.subject ?? ""),
+    actNo: d.act_no ? String(d.act_no) : undefined,
+    description: d.description ? String(d.description) : undefined,
+    nextAction: (d.next_action as string | null) ?? null,
+  };
+}
+
 const label = (code: unknown) => STATUS[code as StatusCode]?.memberLabel ?? String(code);
 
 export async function processOutbox(): Promise<Result> {
@@ -73,7 +89,7 @@ export async function processOutbox(): Promise<Result> {
   }[];
   if (notices.length) {
     const [users, matters, events] = await Promise.all([
-      db.from("users").select("id, name, email, active, email_notifications").in("id", [...new Set(notices.map((n) => n.user_id))]),
+      db.from("users").select("id, name, email, active, email_notifications, role").in("id", [...new Set(notices.map((n) => n.user_id))]),
       db.from("matters").select("id, ltn, subject").in("id", [...new Set(notices.map((n) => n.matter_id).filter(Boolean))] as string[]),
       loadEvents(db, [...new Set(notices.map((n) => n.event_id).filter(Boolean))] as string[]),
     ]);
@@ -100,6 +116,13 @@ export async function processOutbox(): Promise<Result> {
         input = { kind: "action_done", name: u?.name, appUrl: appUrl(), ltn: m.ltn, subject: m.subject,
           actNo: String(n.data.act_no), description: String(n.data.description), actionId: String(n.data.action_id),
           by: (n.data.by as string | null) ?? null, note: (n.data.note as string | null) ?? null };
+      } else if (n.type === "deadline_reminder" && m) {
+        const item = reminderItem(n.data);
+        const isConsole = u?.role === "admin" || u?.role === "staff";
+        const link = item.kind === "action" && isConsole
+          ? `${appUrl()}/console/actions/${String(n.data.action_id)}`
+          : `${appUrl()}/${isConsole ? "console" : "members"}/matters/${m.ltn}`;
+        input = { kind: "deadline_reminder", name: u?.name, link, item };
       } else if (["event_invite", "event_rescheduled", "event_changed", "event_cancelled"].includes(n.type) && e) {
         input = { kind: n.type as "event_invite", name: u?.name ?? null, appUrl: appUrl(), event: e };
       }

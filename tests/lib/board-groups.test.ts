@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { STATUS_CODES } from "../../src/lib/status.ts";
 import {
-  BOARD_GROUPS, averageDays, countGroups, groupOf, manilaDate, monthStart, quarterOf, recentQuarters, weekRange,
+  BOARD_GROUPS, averageDays, countGroups, groupOf, isoWeek, manilaDate, manilaWeekday, monthStart, quarterOf, recentQuarters, weekRange,
 } from "../../src/lib/board-groups.ts";
 
 test("every status code belongs to exactly one group", () => {
@@ -58,4 +58,15 @@ test("average days", () => {
     { from: "2026-01-01T00:00:00Z", to: "2026-01-11T00:00:00Z" },
     { from: "2026-01-01T00:00:00Z", to: "2026-01-06T00:00:00Z" },
   ]), 7.5);
+});
+
+test("ISO weeks and Manila weekdays", () => {
+  assert.equal(isoWeek("2026-12-18"), "2026-W51");
+  assert.equal(isoWeek("2026-12-28"), "2026-W53");
+  assert.equal(isoWeek("2027-01-03"), "2026-W53");
+  assert.equal(isoWeek("2027-01-04"), "2027-W01");
+  assert.equal(isoWeek("2025-12-29"), "2026-W01");
+  // Sunday 22:00 UTC is already Monday 6 AM in Manila, when the cron runs.
+  assert.equal(manilaWeekday(new Date("2026-12-20T22:00:00Z")), 0);
+  assert.equal(manilaWeekday(new Date("2026-12-18T02:00:00Z")), 4);
 });

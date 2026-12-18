@@ -864,3 +864,85 @@ describe("scheduling", () => {
     );
   });
 });
+
+describe("following and notifications", () => {
+  let matterId: string;
+  const notices = (who: string, type = "status_changed") =>
+    db.as<{ data: { from: string; to: string } }>("postgres",
+      `select data from public.notifications where user_id = $1 and matter_id = $2 and type = $3`, [who, matterId, type]);
+  const change = (to: string) =>
+    db.as(user(ids.admin), `select public.change_matter_status($1, $2::public.status_code, 'moving on')`, [matterId, to]);
+
+  before(async () => {
+    // Lead: Laws (the chair sits there). Responsible: staff.
+    [{ id: matterId }] = await db.as<{ id: string }>(user(ids.admin),
+      `select (public.register_matter($1::jsonb)).id`,
+      [JSON.stringify({ type: "ORD", subject: "Follow test", source: "x", lead_committee_id: lawsCommittee,
+        responsible_user_id: ids.staff, required_action: "study",
+        completeness: { complete: true, signed: true, attachments: true, dated: true, source_identified: true, readable: true } })]);
+  });
+
+  test("registering a matter sends referral notices, not status-change notices", async () => {
+    assert.equal((await notices(ids.chair, "new_referral")).length, 1);
+    assert.equal((await notices(ids.chair)).length, 0);
+  });
+
+  test("committee members and the responsible person follow automatically", async () => {
+    const [chair] = await db.as<{ following: boolean; automatic: boolean }>(user(ids.chair), `select * from public.my_follow_state($1)`, [matterId]);
+    assert.deepEqual(chair, { following: true, automatic: true });
+    const [other] = await db.as<{ following: boolean; automatic: boolean }>(user(ids.outsider), `select * from public.my_follow_state($1)`, [matterId]);
+    assert.deepEqual(other, { following: false, automatic: false });
+  });
+
+  test("a status change notifies followers but not the person who made it", async () => {
+    await change("STD");
+    const [n] = await notices(ids.chair);
+    assert.deepEqual([n.data.from, n.data.to], ["REF", "STD"]);
+    assert.equal((await notices(ids.staff)).length, 1);
+    assert.equal((await notices(ids.outsider)).length, 0);
+    assert.equal((await notices(ids.admin)).length, 0);
+  });
+
+  test("anyone can follow, and anyone can unfollow, even an automatic follower", async () => {
+    await db.as(user(ids.outsider), `select public.set_follow($1, true)`, [matterId]);
+    await db.as(user(ids.chair), `select public.set_follow($1, false)`, [matterId]);
+    await change("HEA");
+    assert.equal((await notices(ids.outsider)).length, 1);
+    assert.equal((await notices(ids.chair)).length, 1); // still only the first one
+  });
+
+  test("follows are private and only changed through set_follow", async () => {
+    const rows = await db.as(user(ids.member), `select * from public.matter_follows`);
+    assert.deepEqual(rows, []);
+    await assert.rejects(
+      db.as(user(ids.member), `insert into public.matter_follows values ($1, $2, true)`, [matterId, ids.member]),
+      /permission denied/,
+    );
+  });
+
+  test("restricted matters cannot be followed by people who cannot see them", async () => {
+    const { id: secret } = await registerMatter(ids.admin, { type: "COM", subject: "Secret follow", source: "x", access_level: "restricted" });
+    await assert.rejects(db.as(user(ids.member), `select public.set_follow($1, true)`, [secret]), /not found/);
+  });
+
+  test("the email sender claims each pending notice once", async () => {
+    const first = await db.as<{ id: string; email_status: string }>(serviceRole, `select id, email_status from public.claim_notification_emails(500)`);
+    assert.ok(first.length > 0);
+    assert.ok(first.every((r) => r.email_status === "sending"));
+    const second = await db.as(serviceRole, `select id from public.claim_notification_emails(500)`);
+    assert.deepEqual(second, []);
+  });
+
+  test("members cannot claim emails or read other people's notices", async () => {
+    await assert.rejects(db.as(user(ids.member), `select * from public.claim_notification_emails(5)`), /permission denied/);
+    const rows = await db.as<{ user_id: string }>(user(ids.chair), `select user_id from public.notifications`);
+    assert.ok(rows.every((r) => r.user_id === ids.chair));
+  });
+
+  test("each person can turn email notices off for themselves only", async () => {
+    await db.as(user(ids.chair), `select public.set_email_notifications(false)`);
+    const rows = await db.as<{ id: string; email_notifications: boolean }>("postgres",
+      `select id, email_notifications from public.users where id in ($1, $2)`, [ids.chair, ids.member]);
+    assert.deepEqual(Object.fromEntries(rows.map((r) => [r.id, r.email_notifications])), { [ids.chair]: false, [ids.member]: true });
+  });
+});

@@ -13,6 +13,7 @@ The migrations in [`migrations/`](migrations/) build the whole Master Legislativ
 | `20261218000100_documents_storage.sql` | The `internal-docs` (private) and `public-docs` (public) buckets, file access rules, and the stricter publish guard (public copy and complete metadata required) |
 | `20261219000100_public_portal.sql` | The `public_documents` view the Public Portal reads (safe columns plus each document's legal status: enacted, approved, amended or repealed), and public access to active officials' names and positions |
 | `20261220000100_scheduling.sql` | `save_event()` (an event with its matters and invitees in one step), reschedule and cancel rules (new time = rescheduled and everyone answers again; any visible change raises the .ics sequence; cancelled events are final), in-app invite notices, RSVPs closed on cancelled or held events, and event files under `events/{event id}/` |
+| `20261221000100_notifications.sql` | Following matters (committee members and the responsible person follow automatically, anyone who can read a matter can follow or stop following), in-app notices to followers on every status change, the email outbox columns and `claim_notification_emails()` the sender uses, the per-user email on/off setting, and which version of an invitation each outside guest was last emailed |
 
 ## How the rules are enforced
 

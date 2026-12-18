@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { CONSOLE_ROLES, getCurrentUser } from "@/lib/auth";
 import { STATUS_CODES, type StatusCode } from "@/lib/status";
+import { sendQueuedEmailsSoon } from "@/lib/email/after";
 
 export type FormState = { error?: string; ok?: string };
 
@@ -37,6 +38,7 @@ export async function registerMatter(payload: Record<string, unknown>): Promise<
   });
   if (error || !data) return { error: explain(error?.message ?? "The matter could not be saved.") };
 
+  sendQueuedEmailsSoon();
   revalidatePath("/console", "layout");
   redirect(`/console/matters/${data.ltn}/slip?new=1`);
 }
@@ -58,6 +60,7 @@ export async function changeStatus(_prev: FormState, form: FormData): Promise<Fo
   });
   if (error) return { error: explain(error.message) };
 
+  sendQueuedEmailsSoon();
   revalidatePath(`/console/matters/${ltn}`);
   return { ok: "Status changed." };
 }

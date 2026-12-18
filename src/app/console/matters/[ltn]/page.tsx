@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { CalendarPlus, Printer } from "lucide-react";
 import { FlagBadge } from "@/components/flag-badge";
+import { FollowButton } from "@/components/follow-button";
 import { StatusBadge } from "@/components/status-badge";
 import { StatusStepper } from "@/components/status-stepper";
 import { buttonVariants } from "@/components/ui/button";
@@ -71,6 +72,8 @@ async function MatterDetailView({ params }: { params: PageProps<"/console/matter
           </Link>
         </div>
       </header>
+
+      <FollowButton matterId={m.id} ltn={m.ltn} />
 
       <section aria-label="Progress" className="rounded-lg border bg-card p-4">
         <StatusStepper status={m.status_code} />

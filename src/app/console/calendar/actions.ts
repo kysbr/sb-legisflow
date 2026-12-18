@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { CONSOLE_ROLES, getCurrentUser } from "@/lib/auth";
 import { isEventType } from "@/lib/events";
 import { parseInvitees } from "@/lib/invitees";
+import { sendQueuedEmailsSoon } from "@/lib/email/after";
 import { eventFileName, isDocumentType } from "@/lib/document-names";
 
 export type FormState = { error?: string; ok?: string };
@@ -64,6 +65,7 @@ export async function saveEvent(_prev: FormState, form: FormData): Promise<FormS
   });
   if (error || !data) return { error: error?.message ?? "The event could not be saved." };
 
+  sendQueuedEmailsSoon();
   revalidatePath("/console", "layout");
   revalidatePath("/members", "layout");
   redirect(`/console/calendar/${data}?saved=1`);
@@ -77,6 +79,7 @@ export async function setEventStatus(form: FormData): Promise<void> {
   const status = String(form.get("status"));
   if (!UUID.test(id) || !["cancelled", "done"].includes(status)) return;
   await supabase.from("events").update({ status }).eq("id", id);
+  sendQueuedEmailsSoon();
   revalidatePath("/console", "layout");
   revalidatePath("/members", "layout");
 }

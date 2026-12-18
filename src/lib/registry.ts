@@ -1,5 +1,7 @@
 import "server-only";
+import { io } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { DONE_CODES, groupCodes, monthStart } from "@/lib/board-groups";
 import { STATUS_CODES, type StatusCode } from "@/lib/status";
 import type { Flag, Matter } from "@/lib/types";
 
@@ -10,6 +12,8 @@ export type RegistryFilters = {
   type?: string;
   year?: string;
   flag?: string;
+  /** A Command Board group, e.g. "review". */
+  group?: string;
   sort?: string;
   dir?: string;
 };
@@ -33,7 +37,7 @@ export function readFilters(sp: Record<string, string | string[] | undefined>): 
   };
   return {
     q: one("q"), status: one("status"), committee: one("committee"), type: one("type"),
-    year: one("year"), flag: one("flag"), sort: one("sort"), dir: one("dir"),
+    year: one("year"), flag: one("flag"), group: one("group"), sort: one("sort"), dir: one("dir"),
   };
 }
 
@@ -51,6 +55,15 @@ export async function queryRegistry(f: RegistryFilters): Promise<RegistryRow[]> 
     .limit(2000);
 
   if (f.status && STATUS_CODES.includes(f.status as StatusCode)) query = query.eq("status_code", f.status);
+  const codes = f.group ? groupCodes(f.group) : null;
+  if (codes) query = query.in("status_code", codes as string[]);
+  if (f.group === "completed") {
+    await io();
+    // As on the board: only matters finished this month.
+    const { data: done } = await supabase
+      .from("status_history").select("matter_id").in("to_code", DONE_CODES as string[]).gte("changed_at", monthStart(new Date())).limit(10000);
+    query = query.in("id", [...new Set((done ?? []).map((r) => r.matter_id as string))]);
+  }
   if (f.committee) query = query.or(`lead_committee_id.eq.${uuidOrNone(f.committee)},co_committee_ids.cs.{${uuidOrNone(f.committee)}}`);
   if (f.type && /^[A-Z]{2,4}$/.test(f.type)) query = query.eq("type", f.type);
   if (f.year && /^\d{4}$/.test(f.year)) {

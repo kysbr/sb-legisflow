@@ -14,6 +14,8 @@ export type CurrentUser = {
 };
 
 export const CONSOLE_ROLES: Role[] = ["admin", "staff"];
+/** Who sees the read-only Command Board in the Members Portal. */
+export const BOARD_ROLES: Role[] = ["admin", "presiding_officer"];
 export const MEMBER_PORTAL_ROLES: Role[] = ["admin", "staff", "presiding_officer", "member"];
 
 /** The signed-in, active user, or null. Read once per request. */

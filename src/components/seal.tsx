@@ -16,7 +16,7 @@ export function Seal({ className, preload }: { className?: string; preload?: boo
       width={96}
       height={96}
       preload={preload}
-      className={cn("size-11 shrink-0 rounded-full bg-white shadow-sm ring-1 ring-black/5", className)}
+      className={cn("size-11 shrink-0 rounded-full bg-white ring-1 ring-black/10", className)}
     />
   );
 }

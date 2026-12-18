@@ -29,24 +29,10 @@ export function LegalStatusBadge({ status, className }: { status: string; classN
 }
 
 /** Search box shared by the home and browse pages. Plain GET form: works without JavaScript. */
-export function SearchBox({
-  defaultValue,
-  size = "lg",
-  tone = "default",
-}: {
-  defaultValue?: string;
-  size?: "lg" | "md";
-  /** "hero": a white pill with a gold button, for use over a photo. */
-  tone?: "default" | "hero";
-}) {
+export function SearchBox({ defaultValue, size = "lg" }: { defaultValue?: string; size?: "lg" | "md" }) {
   const h = size === "lg" ? "h-12" : "h-11";
-  const hero = tone === "hero";
   return (
-    <form
-      action="/browse"
-      role="search"
-      className={cn("flex max-w-2xl gap-2", hero && "rounded-full bg-white p-1.5 shadow-xl shadow-navy/30")}
-    >
+    <form action="/browse" role="search" className="flex max-w-measure">
       <label htmlFor="q" className="sr-only">
         {t.public.searchPlaceholder}
       </label>
@@ -58,20 +44,14 @@ export function SearchBox({
         placeholder={t.public.searchPlaceholder}
         className={cn(
           h,
-          "min-w-0 flex-1 px-4 text-base outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-          hero
-            ? "rounded-full bg-transparent text-navy placeholder:text-muted-foreground"
-            : "rounded-lg border border-input bg-background shadow-xs",
+          "min-w-0 flex-1 rounded-l-sm border border-r-0 border-input bg-background px-4 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40",
         )}
       />
       <button
         type="submit"
         className={cn(
           h,
-          "px-5 font-semibold focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
-          hero
-            ? "rounded-full bg-highlight px-4 text-highlight-foreground hover:bg-highlight/90 sm:px-6"
-            : "rounded-lg bg-primary text-primary-foreground hover:bg-primary/90",
+          "rounded-r-sm bg-primary px-5 font-semibold text-primary-foreground hover:bg-navy focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none",
         )}
       >
         {t.public.search}
@@ -83,19 +63,19 @@ export function SearchBox({
 /** A list of published documents, each linking to its own page. */
 export function DocList({ docs }: { docs: PublicDocRow[] }) {
   return (
-    <ul className="divide-y rounded-xl border bg-card shadow-xs">
+    <ul className="divide-y divide-rule border-y border-rule">
       {docs.map((d) => (
         <li key={d.id}>
           <Link
             href={`/documents/${d.doc_id}`}
-            className="block space-y-1.5 p-4 hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none"
+            className="group block space-y-1.5 py-4 hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none sm:px-3"
           >
             <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
               <span className="font-medium text-foreground">{docHeading(d)}</span>
               <LegalStatusBadge status={d.legal_status} />
               {d.date_approved && <span>Approved {formatDate(d.date_approved)}</span>}
             </span>
-            <span className="block text-base font-semibold text-primary underline-offset-4 group-hover:underline">
+            <span className="block font-serif text-lg font-semibold text-primary underline-offset-4 group-hover:underline">
               {d.title}
             </span>
             {d.summary && <span className="line-clamp-2 block text-sm text-muted-foreground">{d.summary}</span>}
@@ -107,5 +87,5 @@ export function DocList({ docs }: { docs: PublicDocRow[] }) {
 }
 
 export function EmptyNote({ children }: { children: React.ReactNode }) {
-  return <p className="rounded-lg border border-dashed p-6 text-center text-muted-foreground">{children}</p>;
+  return <p className="border-y border-dashed border-rule py-6 text-muted-foreground">{children}</p>;
 }

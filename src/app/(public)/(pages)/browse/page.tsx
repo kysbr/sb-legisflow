@@ -24,7 +24,7 @@ export default function BrowsePage({ searchParams }: PageProps<"/browse">) {
   return (
     <div className="space-y-6">
       <div className="space-y-1">
-        <h1 className="text-2xl font-bold tracking-tight text-navy">Browse documents</h1>
+        <h1 className="text-3xl font-semibold text-navy">Browse documents</h1>
         <p className="text-muted-foreground">
           Enacted ordinances, approved resolutions and other records published by the Sangguniang Bayan.
         </p>
@@ -44,7 +44,7 @@ async function Results({ searchParams }: { searchParams: PageProps<"/browse">["s
 
   return (
     <>
-      <form className="grid gap-3 rounded-xl border bg-card shadow-xs p-4 sm:grid-cols-2 lg:grid-cols-3" role="search" aria-label="Filter documents">
+      <form className="grid gap-3 rounded-sm border border-rule bg-muted p-4 sm:grid-cols-2 lg:grid-cols-3" role="search" aria-label="Filter documents">
         <label className="space-y-1 sm:col-span-2 lg:col-span-3">
           <span className="text-sm font-medium">Search</span>
           <input

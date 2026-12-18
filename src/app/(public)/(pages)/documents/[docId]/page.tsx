@@ -63,7 +63,7 @@ async function DocumentDetail({ params }: { params: PageProps<"/documents/[docId
           <LegalStatusBadge status={doc.legal_status} />
           {doc.doc_id && <span className="font-mono">{doc.doc_id}</span>}
         </p>
-        <h1 className="text-2xl font-bold tracking-tight text-navy text-balance text-primary sm:text-3xl">{doc.title}</h1>
+        <h1 className="text-3xl font-semibold text-navy sm:text-3xl">{doc.title}</h1>
       </header>
 
       {repealedBy.length > 0 && (
@@ -74,7 +74,7 @@ async function DocumentDetail({ params }: { params: PageProps<"/documents/[docId
           note="Read it together with:" />
       )}
       {supersedes && (
-        <p className="rounded-lg border bg-muted/60 p-4 text-sm">
+        <p className="rounded-sm border bg-muted/60 p-4 text-sm">
           This {doc.relation === "repeals" ? "repeals" : "amends"}{" "}
           <RelatedLink doc={supersedes} />.
         </p>
@@ -94,7 +94,7 @@ async function DocumentDetail({ params }: { params: PageProps<"/documents/[docId
           {doc.summary && (
             <section aria-labelledby="summary" className="space-y-2">
               <h2 id="summary" className="text-lg font-semibold">Summary</h2>
-              <p className="max-w-prose whitespace-pre-line">{doc.summary}</p>
+              <p className="max-w-measure font-serif text-[1.05rem] leading-relaxed whitespace-pre-line">{doc.summary}</p>
             </section>
           )}
           <section aria-labelledby="pdf" className="space-y-2">
@@ -104,7 +104,7 @@ async function DocumentDetail({ params }: { params: PageProps<"/documents/[docId
               data={viewUrl}
               type="application/pdf"
               aria-label={`${docHeading(doc)} (PDF)`}
-              className="hidden h-[80vh] w-full rounded-lg border bg-muted sm:block"
+              className="hidden h-[80vh] w-full rounded-sm border bg-muted sm:block"
             >
               <p className="p-6 text-muted-foreground">
                 Your browser cannot show the PDF here.{" "}
@@ -118,7 +118,7 @@ async function DocumentDetail({ params }: { params: PageProps<"/documents/[docId
         </div>
 
         <aside className="space-y-4 lg:order-none">
-          <dl className="divide-y rounded-xl border bg-card shadow-xs text-sm">
+          <dl className="divide-y divide-rule border-y border-rule text-sm">
             <Item label="Date approved" value={formatDate(doc.date_approved)} />
             <Item label="Published on this site" value={formatDate(doc.published_at)} />
             {committee && <Item label="Committee" value={committee} />}
@@ -141,7 +141,7 @@ async function DocumentDetail({ params }: { params: PageProps<"/documents/[docId
 
 function Item({ label, value }: { label: string; value: React.ReactNode }) {
   return (
-    <div className="space-y-0.5 p-3">
+    <div className="space-y-0.5 py-3">
       <dt className="text-muted-foreground">{label}</dt>
       <dd className="font-medium">{value}</dd>
     </div>
@@ -164,7 +164,7 @@ function Notice({ tone, title, docs, verb, note }: {
       role="note"
       aria-label={title}
       className={cn(
-        "flex gap-3 rounded-lg border-2 p-4",
+        "flex gap-3 rounded-sm border-2 p-4",
         tone === "repealed" ? "border-zinc-400 bg-zinc-100 text-zinc-900" : "border-amber-400 bg-amber-50 text-amber-950",
       )}
     >

@@ -14,7 +14,7 @@ export default async function AboutPage() {
   return (
     <div className="max-w-3xl space-y-10">
       <section className="space-y-3">
-        <h1 className="text-2xl font-semibold tracking-tight">About the Sangguniang Bayan</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-navy">About the Sangguniang Bayan</h1>
         <p>
           The {t.org.body} is the legislative body of the {t.org.lgu}, {t.org.province}. It enacts municipal
           ordinances, approves resolutions and reviews the ordinances of the barangays, under the Local Government
@@ -31,7 +31,7 @@ export default async function AboutPage() {
           <h2 id="members" className="text-xl font-semibold tracking-tight">Members</h2>
           <ul className="grid gap-2 sm:grid-cols-2">
             {[...presiding, ...members].map((p) => (
-              <li key={p.id} className="rounded-lg border bg-card p-4">
+              <li key={p.id} className="rounded-xl border bg-card shadow-xs p-4">
                 <p className="font-medium">{p.name}</p>
                 <p className="text-sm text-muted-foreground">{p.position ?? t.roles[p.role as keyof typeof t.roles]}</p>
               </li>
@@ -43,7 +43,7 @@ export default async function AboutPage() {
       {committees.length > 0 && (
         <section aria-labelledby="committees" className="space-y-3">
           <h2 id="committees" className="text-xl font-semibold tracking-tight">Standing committees</h2>
-          <ul className="divide-y rounded-lg border bg-card">
+          <ul className="divide-y rounded-xl border bg-card shadow-xs">
             {committees.map((c) => (
               <li key={c.id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 p-4">
                 <span className="font-medium">Committee on {c.name}</span>
@@ -56,7 +56,7 @@ export default async function AboutPage() {
 
       <section aria-labelledby="contact" className="space-y-3">
         <h2 id="contact" className="text-xl font-semibold tracking-tight">Contact the office</h2>
-        <dl className="grid gap-x-6 gap-y-2 rounded-lg border bg-card p-4 sm:grid-cols-[auto_1fr]">
+        <dl className="grid gap-x-6 gap-y-2 rounded-xl border bg-card shadow-xs p-4 sm:grid-cols-[auto_1fr]">
           <dt className="text-muted-foreground">Office</dt>
           <dd className="font-medium">{OFFICE.name}</dd>
           <dt className="text-muted-foreground">Address</dt>

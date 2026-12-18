@@ -56,7 +56,7 @@ async function EventDetail({ params, searchParams }: Pick<PageProps<"/console/ca
           {committee && <span>Committee on {committee}</span>}
           <EventStatusBadge status={event.status} />
         </p>
-        <h1 className={cn("text-2xl font-semibold tracking-tight", !open && "line-through")}>{event.title}</h1>
+        <h1 className={cn("text-2xl font-bold tracking-tight text-navy", !open && "line-through")}>{event.title}</h1>
         <p className="text-lg">{longDay(event.starts_at)} · {timeRange(event)}</p>
         <p className="flex flex-wrap gap-x-5 gap-y-1">
           {event.venue && <span className="inline-flex items-center gap-1.5"><MapPin aria-hidden="true" className="size-4" />{event.venue}</span>}
@@ -165,7 +165,7 @@ async function EventDetail({ params, searchParams }: Pick<PageProps<"/console/ca
           )}
 
           {open && (
-            <details className="rounded-lg border bg-card p-4">
+            <details className="rounded-xl border bg-card shadow-xs p-4">
               <summary className="cursor-pointer font-semibold">Cancel this event</summary>
               <form action={setEventStatus} className="mt-3 space-y-3">
                 <input type="hidden" name="id" value={event.id} />
@@ -186,7 +186,7 @@ async function EventDetail({ params, searchParams }: Pick<PageProps<"/console/ca
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="space-y-3 rounded-lg border bg-card p-4">
+    <section className="space-y-3 rounded-xl border bg-card shadow-xs p-4">
       <h2 className="font-semibold">{title}</h2>
       {children}
     </section>

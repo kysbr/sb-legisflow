@@ -59,7 +59,7 @@ async function ActionDetail({ params }: { params: PageProps<"/console/actions/[i
 
       <header className="space-y-3">
         <p className="font-mono text-sm text-muted-foreground">{a.act_no}</p>
-        <h1 className="text-2xl font-semibold tracking-tight">{a.description}</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-navy">{a.description}</h1>
         <p>
           <Link href={`/console/matters/${a.ltn}`} className="text-primary underline underline-offset-4">
             <span className="font-mono">{a.ltn}</span> · {a.subject}
@@ -160,7 +160,7 @@ async function ActionDetail({ params }: { params: PageProps<"/console/actions/[i
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="space-y-3 rounded-lg border bg-card p-4">
+    <section className="space-y-3 rounded-xl border bg-card shadow-xs p-4">
       <h2 className="font-semibold">{title}</h2>
       {children}
     </section>

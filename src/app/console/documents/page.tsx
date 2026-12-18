@@ -19,7 +19,7 @@ export default function DocumentsPage({ searchParams }: PageProps<"/console/docu
   return (
     <div className="space-y-6">
       <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Documents & publishing</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-navy">Documents & publishing</h1>
         <p className="text-muted-foreground">
           Upload files from a matter&apos;s page. Final approved files wait here until the SB Secretary publishes them.
         </p>
@@ -94,7 +94,7 @@ function Block({ title, empty, children }: { title: string; empty: string; child
     <section className="space-y-2">
       <h2 className="text-lg font-semibold">{title}</h2>
       {children?.length ? (
-        <ul className="divide-y rounded-lg border bg-card">{children}</ul>
+        <ul className="divide-y rounded-xl border bg-card shadow-xs">{children}</ul>
       ) : (
         <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">{empty}</p>
       )}

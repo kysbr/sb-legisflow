@@ -7,7 +7,7 @@ export function AcknowledgeButton({ routingId, label = "Acknowledge receipt" }: 
   return (
     <form action={acknowledgeRouting}>
       <input type="hidden" name="routing_id" value={routingId} />
-      <Button type="submit" className="h-10 gap-2"><CheckCheck aria-hidden="true" /> {label}</Button>
+      <Button type="submit" variant="secondary" className="h-9 gap-2 border border-primary/15 font-semibold text-primary"><CheckCheck aria-hidden="true" /> {label}</Button>
     </form>
   );
 }

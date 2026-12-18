@@ -13,7 +13,7 @@ export default function PrivacyPage() {
   return (
     <article className="max-w-prose space-y-8">
       <header className="space-y-2">
-        <h1 className="text-2xl font-semibold tracking-tight">Privacy notice</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-navy">Privacy notice</h1>
         <p className="text-sm text-muted-foreground">Last updated {UPDATED}</p>
         <p>
           The {t.org.body} of the {t.org.lgu} respects your privacy. This notice explains what personal data{" "}

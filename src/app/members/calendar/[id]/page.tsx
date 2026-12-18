@@ -45,7 +45,7 @@ async function MemberEvent({ params }: Pick<PageProps<"/members/calendar/[id]">,
           {committee && <span>Committee on {committee}</span>}
           <EventStatusBadge status={event.status} />
         </p>
-        <h1 className={cn("text-2xl font-semibold tracking-tight", event.status === "cancelled" && "line-through")}>{event.title}</h1>
+        <h1 className={cn("text-2xl font-bold tracking-tight text-navy", event.status === "cancelled" && "line-through")}>{event.title}</h1>
         <p className="text-lg">{longDay(event.starts_at)} · {timeRange(event)}</p>
         <p className="flex flex-wrap gap-x-5 gap-y-1">
           {event.venue && <span className="inline-flex items-center gap-1.5"><MapPin aria-hidden="true" className="size-4" />{event.venue}</span>}
@@ -67,7 +67,7 @@ async function MemberEvent({ params }: Pick<PageProps<"/members/calendar/[id]">,
       )}
 
       {mine && (
-        <section aria-labelledby="answer" className="space-y-3 rounded-lg border bg-card p-4">
+        <section aria-labelledby="answer" className="space-y-3 rounded-xl border bg-card shadow-xs p-4">
           <h2 id="answer" className="flex flex-wrap items-center gap-3 font-semibold">
             Your answer <RsvpBadge response={mine.response} />
           </h2>
@@ -91,7 +91,7 @@ async function MemberEvent({ params }: Pick<PageProps<"/members/calendar/[id]">,
       {event.matters.length > 0 && (
         <section aria-labelledby="matters" className="space-y-2">
           <h2 id="matters" className="text-lg font-semibold">Matters taken up</h2>
-          <ul className="divide-y rounded-lg border bg-card">
+          <ul className="divide-y rounded-xl border bg-card shadow-xs">
             {event.matters.map((m) => (
               <li key={m.id} className="p-3"><Link href={`/members/matters/${m.ltn}`} className="text-primary underline-offset-4 hover:underline"><span className="font-mono text-sm">{m.ltn}</span> · {m.subject}</Link></li>
             ))}
@@ -102,7 +102,7 @@ async function MemberEvent({ params }: Pick<PageProps<"/members/calendar/[id]">,
       {event.files.length > 0 && (
         <section aria-labelledby="files" className="space-y-2">
           <h2 id="files" className="text-lg font-semibold">Files</h2>
-          <ul className="divide-y rounded-lg border bg-card">
+          <ul className="divide-y rounded-xl border bg-card shadow-xs">
             {event.files.map((f) => (
               <li key={f.id} className="flex flex-wrap items-center justify-between gap-2 p-3">
                 <span>

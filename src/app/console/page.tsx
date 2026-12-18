@@ -13,7 +13,7 @@ export default function CommandBoardPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight">{t.console.nav.dashboard}</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-navy">{t.console.nav.dashboard}</h1>
           <p className="text-muted-foreground">Where every matter stands, what is overdue, and what is coming up this week.</p>
         </div>
         <Link href="/console/matters/new" className={cn(buttonVariants(), "h-11 px-4")}>New matter</Link>

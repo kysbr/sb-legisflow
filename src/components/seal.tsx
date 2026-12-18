@@ -1,19 +1,22 @@
+import Image from "next/image";
 import { cn } from "@/lib/utils";
 
 /**
- * Placeholder mark for the SB. Replace with the official municipal seal
- * once the SB Office provides an approved image file.
+ * The seal of the Municipality of Del Gallego. Decorative: the name is always
+ * written next to it. The file was cropped from a photo of the seal; replace
+ * public/brand/del-gallego-seal.png with the LGU's official file when the SB
+ * Office provides one (same name, square, transparent corners).
  */
-export function Seal({ className }: { className?: string }) {
+export function Seal({ className, preload }: { className?: string; preload?: boolean }) {
   return (
-    <span
+    <Image
+      src="/brand/del-gallego-seal.png"
+      alt=""
       aria-hidden="true"
-      className={cn(
-        "grid size-10 shrink-0 place-items-center rounded-full border-2 border-highlight bg-primary text-xs font-bold tracking-tight text-primary-foreground",
-        className,
-      )}
-    >
-      SB
-    </span>
+      width={96}
+      height={96}
+      preload={preload}
+      className={cn("size-11 shrink-0 rounded-full bg-white shadow-sm ring-1 ring-black/5", className)}
+    />
   );
 }

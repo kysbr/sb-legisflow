@@ -11,7 +11,7 @@ export default function ManagementViewPage() {
   return (
     <div className="space-y-6">
       <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Management view</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-navy">Management view</h1>
         <p className="text-muted-foreground">
           The SB Secretary&apos;s Command Board, read-only, with quarterly indicators.
         </p>

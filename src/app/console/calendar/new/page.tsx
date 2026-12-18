@@ -10,7 +10,7 @@ export default function NewEventPage({ searchParams }: PageProps<"/console/calen
   return (
     <div className="max-w-4xl space-y-6">
       <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Schedule an event</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-navy">Schedule an event</h1>
         <p className="text-muted-foreground">A committee hearing, session or learning session, with the matters taken up and who is invited.</p>
       </div>
       <Suspense fallback={<p className="text-muted-foreground">Loading…</p>}>

@@ -44,14 +44,14 @@ export function SearchBox({ defaultValue, size = "lg" }: { defaultValue?: string
         placeholder={t.public.searchPlaceholder}
         className={cn(
           h,
-          "min-w-0 flex-1 rounded-md border border-input bg-background px-4 text-base shadow-xs outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+          "min-w-0 flex-1 rounded-lg border border-input bg-background px-4 text-base shadow-xs outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
         )}
       />
       <button
         type="submit"
         className={cn(
           h,
-          "rounded-md bg-primary px-5 font-medium text-primary-foreground hover:bg-primary/90 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+          "rounded-lg bg-primary px-5 font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
         )}
       >
         {t.public.search}
@@ -63,7 +63,7 @@ export function SearchBox({ defaultValue, size = "lg" }: { defaultValue?: string
 /** A list of published documents, each linking to its own page. */
 export function DocList({ docs }: { docs: PublicDocRow[] }) {
   return (
-    <ul className="divide-y rounded-lg border bg-card">
+    <ul className="divide-y rounded-xl border bg-card shadow-xs">
       {docs.map((d) => (
         <li key={d.id}>
           <Link

@@ -154,7 +154,7 @@ export function NewMatterWizard({
         ))}
       </ol>
 
-      <section className="space-y-5 rounded-lg border bg-card p-4 sm:p-6" aria-labelledby="step-title">
+      <section className="space-y-5 rounded-xl border bg-card shadow-xs p-4 sm:p-6" aria-labelledby="step-title">
         <h2 id="step-title" className="text-lg font-semibold">
           {STEPS[step]}
         </h2>

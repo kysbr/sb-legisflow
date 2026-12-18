@@ -37,6 +37,8 @@
   --color-primary: var(--primary);
   --color-highlight: var(--highlight);
   --color-highlight-foreground: var(--highlight-foreground);
+  --color-sky: var(--sky);
+  --color-navy: var(--navy);
   --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
@@ -51,41 +53,48 @@
 }
 
 :root {
-  /* SB LegisFlow 360 — white background, navy primary, one gold accent. */
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.2 0.02 262);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.2 0.02 262);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.2 0.02 262);
-  --primary: oklch(0.33 0.1 262);
-  --primary-foreground: oklch(0.99 0 0);
-  --secondary: oklch(0.96 0.01 262);
-  --secondary-foreground: oklch(0.28 0.08 262);
-  --muted: oklch(0.97 0.005 262);
-  --muted-foreground: oklch(0.45 0.02 262);
-  --accent: oklch(0.95 0.015 262);
-  --accent-foreground: oklch(0.28 0.08 262);
-  --highlight: oklch(0.8 0.14 80);
-  --highlight-foreground: oklch(0.25 0.05 70);
-  --destructive: oklch(0.53 0.2 27);
-  --border: oklch(0.9 0.01 262);
-  --input: oklch(0.85 0.01 262);
-  --ring: oklch(0.5 0.12 262);
-  --chart-1: oklch(0.33 0.1 262);
-  --chart-2: oklch(0.8 0.14 80);
-  --chart-3: oklch(0.55 0.12 240);
-  --chart-4: oklch(0.6 0.13 160);
-  --chart-5: oklch(0.55 0.18 27);
-  --radius: 0.5rem;
-  --sidebar: oklch(0.26 0.08 262);
-  --sidebar-foreground: oklch(0.97 0.01 262);
-  --sidebar-primary: oklch(0.8 0.14 80);
-  --sidebar-primary-foreground: oklch(0.25 0.05 70);
-  --sidebar-accent: oklch(0.33 0.09 262);
-  --sidebar-accent-foreground: oklch(0.99 0 0);
-  --sidebar-border: oklch(0.36 0.07 262);
-  --sidebar-ring: oklch(0.8 0.14 80);
+  /*
+   * Colours from the seal of the Municipality of Del Gallego: the royal blue
+   * ring, the gold border of the shield, and its sky blue. White background,
+   * blue for actions and headings, gold only as an accent (with dark text).
+   */
+  --background: #ffffff;
+  --foreground: #14213d;
+  --card: #ffffff;
+  --card-foreground: #14213d;
+  --popover: #ffffff;
+  --popover-foreground: #14213d;
+  --primary: #1d3f8f;
+  --primary-foreground: #ffffff;
+  --secondary: #eef3fb;
+  --secondary-foreground: #163274;
+  --muted: #f4f7fc;
+  --muted-foreground: #4a5878;
+  --accent: #eaf1fb;
+  --accent-foreground: #163274;
+  --highlight: #f2c230;
+  --highlight-foreground: #1a2540;
+  --sky: #dcecf9;
+  --navy: #102a66;
+  --destructive: #c0262d;
+  --border: #dfe6f1;
+  --input: #c4cfe2;
+  --ring: #2f5fc4;
+  --chart-1: #1d3f8f;
+  --chart-2: #f2c230;
+  --chart-3: #4f8fd6;
+  --chart-4: #2f9e74;
+  --chart-5: #c0262d;
+  --radius: 0.75rem;
+  /* Signed-in sidebar: white and quiet, with a gold marker on the current page. */
+  --sidebar: #ffffff;
+  --sidebar-foreground: #14213d;
+  --sidebar-primary: #f2c230;
+  --sidebar-primary-foreground: #1a2540;
+  --sidebar-accent: #eaf1fb;
+  --sidebar-accent-foreground: #163274;
+  --sidebar-border: #e3e9f3;
+  --sidebar-ring: #2f5fc4;
 }
 
 
@@ -101,4 +110,39 @@
     /* Large, readable base size for older users and phone screens. */
     font-size: 106.25%;
   }
+}
+/* Map popups (the 3D map on the public home page). */
+.maplibregl-popup-content {
+  border-radius: 0.75rem;
+  padding: 0.75rem 2rem 0.75rem 0.875rem;
+  box-shadow: 0 10px 30px -10px rgb(16 42 102 / 0.35);
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  color: var(--foreground);
+}
+.maplibregl-popup-close-button {
+  font-size: 1.25rem;
+  width: 2rem;
+  height: 2rem;
+}
+.dg-popup-kicker {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+.dg-popup-title {
+  margin-top: 0.125rem;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--navy);
+}
+.dg-popup-link {
+  display: inline-block;
+  margin-top: 0.375rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }

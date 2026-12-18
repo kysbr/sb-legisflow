@@ -60,7 +60,7 @@ export function EventList({
       {[...days.entries()].map(([day, list]) => (
         <section key={day} aria-label={longDay(list[0].starts_at)} className="space-y-2">
           <h3 className="text-sm font-semibold text-muted-foreground">{longDay(list[0].starts_at)}</h3>
-          <ul className="divide-y rounded-lg border bg-card">
+          <ul className="divide-y rounded-xl border bg-card shadow-xs">
             {list.map((e) => (
               <li key={e.id} className="space-y-2 p-4">
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1">

@@ -32,7 +32,7 @@ export function CommandBoard({ board, portal, name }: { board: Board; portal: Po
                 <span className="block text-xs text-muted-foreground">{g.codes.join(" · ")}</span>
               </>
             );
-            const box = "block h-full rounded-lg border bg-card p-3";
+            const box = "block h-full rounded-xl border bg-card shadow-xs p-3";
             return (
               <li key={g.key}>
                 {portal === "console" ? (
@@ -135,7 +135,7 @@ export function QuarterTable({ quarters }: { quarters: QuarterIndicators[] }) {
   return (
     <section aria-labelledby="quarters" className="space-y-3">
       <h2 id="quarters" className="text-lg font-semibold">Quarterly indicators</h2>
-      <div className="overflow-x-auto rounded-lg border bg-card">
+      <div className="overflow-x-auto rounded-xl border bg-card shadow-xs">
         <table className="w-full min-w-[36rem] text-left text-sm">
           <caption className="sr-only">Ordinances enacted, resolutions adopted, hearings held and average processing time per quarter</caption>
           <thead className="border-b bg-muted/50">
@@ -173,7 +173,7 @@ export function QuarterTable({ quarters }: { quarters: QuarterIndicators[] }) {
 
 function Panel({ title, count, tone, className, children }: { title: string; count: number; tone?: "red"; className?: string; children: React.ReactNode }) {
   return (
-    <section className={cn("space-y-2 rounded-lg border bg-card p-4", tone === "red" && count > 0 && "border-red-300", className)} aria-label={title}>
+    <section className={cn("space-y-2 rounded-xl border bg-card shadow-xs p-4", tone === "red" && count > 0 && "border-red-300", className)} aria-label={title}>
       <h2 className="font-semibold">
         {title}
         {count > 0 && (

@@ -69,6 +69,12 @@ export function documentFileName(
   return `${ltn}${typePart}_${versionLabel(isFinal, version)}.${ext}`;
 }
 
+/** Files for a hearing or session: "EVENT-2026-12-22_HEARING_NOTICE_01.pdf" (the Manila date of the event). */
+export function eventFileName(startsAt: string, docType: string, n: number, ext: string): string {
+  const day = new Date(new Date(startsAt).getTime() + 8 * 3600_000).toISOString().slice(0, 10);
+  return `EVENT-${day}_${docType.toUpperCase()}_${String(n).padStart(2, "0")}.${ext}`;
+}
+
 /** Storage path in internal-docs: the matter's folder, then the file name. */
 export function internalPath(matterId: string, fileName: string): string {
   return `${matterId}/${fileName}`;

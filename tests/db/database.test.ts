@@ -761,3 +761,106 @@ describe("public portal", () => {
     await assert.rejects(db.as(anon, `select email from public.users`), /permission denied/);
   });
 });
+
+describe("scheduling", () => {
+  let eventId: string;
+  let matterId: string;
+  const save = (who: string, p: Record<string, unknown>) =>
+    db.as<{ id: string }>(user(who), `select public.save_event($1::jsonb) as id`, [JSON.stringify(p)]).then((r) => r[0].id);
+  const base = () => ({
+    type: "committee_hearing", title: "Hearing on stray animals", starts_at: "2027-01-10T09:00:00+08:00",
+    ends_at: "2027-01-10T11:00:00+08:00", venue: "Session Hall", matter_ids: [matterId],
+    user_ids: [ids.chair, ids.member], externals: [{ name: "Vet Officer", email: "Vet@Example.test" }],
+  });
+  const event = async () =>
+    (await db.as<{ status: string; sequence: number }>("postgres", `select status, sequence from public.events where id = $1`, [eventId]))[0];
+  const invites = () =>
+    db.as<{ user_id: string | null; external_email: string | null; response: string }>(
+      "postgres", `select user_id, external_email, response from public.event_invites where event_id = $1 order by external_email nulls first, user_id`, [eventId]);
+  const inviteOf = async (who: string) =>
+    (await db.as<{ id: string }>("postgres", `select id from public.event_invites where event_id = $1 and user_id = $2`, [eventId, who]))[0].id;
+  const notices = (who: string, type: string) =>
+    db.as("postgres", `select 1 from public.notifications where user_id = $1 and event_id = $2 and type = $3`, [who, eventId, type]);
+
+  before(async () => {
+    ({ id: matterId } = await registerMatter(ids.admin, { type: "ORD", subject: "Stray animals", source: "x" }));
+  });
+
+  test("members cannot schedule events", async () => {
+    await assert.rejects(save(ids.member, base()), /Only the SB Secretary/);
+  });
+
+  test("staff schedule an event with its matters and invitees in one step", async () => {
+    eventId = await save(ids.staff, base());
+    const links = await db.as("postgres", `select matter_id from public.event_matters where event_id = $1`, [eventId]);
+    assert.equal(links.length, 1);
+    const rows = await invites();
+    assert.equal(rows.length, 3);
+    assert.equal(rows[2].external_email, "vet@example.test");
+    assert.deepEqual(await event(), { status: "scheduled", sequence: 0 });
+  });
+
+  test("invitees with accounts are notified", async () => {
+    assert.equal((await notices(ids.chair, "event_invite")).length, 1);
+  });
+
+  test("a bad outside email is refused", async () => {
+    await assert.rejects(save(ids.staff, { ...base(), externals: [{ name: "x", email: "not-an-email" }] }), /email/);
+  });
+
+  test("changing the venue updates calendars but keeps answers", async () => {
+    await db.as(user(ids.chair), `select public.respond_to_invite($1, 'accepted')`, [await inviteOf(ids.chair)]);
+    await save(ids.staff, { ...base(), id: eventId, venue: "Municipal Gym" });
+    assert.deepEqual(await event(), { status: "scheduled", sequence: 1 });
+    const chairInvite = (await invites()).find((i) => i.user_id === ids.chair);
+    assert.equal(chairInvite?.response, "accepted");
+    assert.equal((await notices(ids.chair, "event_changed")).length, 1);
+  });
+
+  test("saving with nothing changed does not bump the sequence", async () => {
+    await save(ids.staff, { ...base(), id: eventId, venue: "Municipal Gym" });
+    assert.equal((await event()).sequence, 1);
+  });
+
+  test("a new time marks it rescheduled and asks everyone to answer again", async () => {
+    await save(ids.staff, { ...base(), id: eventId, venue: "Municipal Gym", starts_at: "2027-01-12T09:00:00+08:00", ends_at: "2027-01-12T11:00:00+08:00" });
+    assert.deepEqual(await event(), { status: "rescheduled", sequence: 2 });
+    assert.deepEqual([...new Set((await invites()).map((i) => i.response))], ["pending"]);
+    assert.equal((await notices(ids.member, "event_rescheduled")).length, 1);
+  });
+
+  test("removing an invitee removes their invite; editing keeps the others", async () => {
+    await save(ids.staff, { ...base(), id: eventId, venue: "Municipal Gym", starts_at: "2027-01-12T09:00:00+08:00",
+      ends_at: "2027-01-12T11:00:00+08:00", user_ids: [ids.chair], externals: [] });
+    assert.deepEqual((await invites()).map((i) => i.user_id), [ids.chair]);
+  });
+
+  test("the sequence cannot be set by hand", async () => {
+    await db.as(user(ids.staff), `update public.events set sequence = 99 where id = $1`, [eventId]);
+    assert.equal((await event()).sequence, 2);
+  });
+
+  test("cancelling notifies invitees, closes answers and locks the event", async () => {
+    await db.as(user(ids.staff), `update public.events set status = 'cancelled' where id = $1`, [eventId]);
+    assert.deepEqual(await event(), { status: "cancelled", sequence: 3 });
+    assert.equal((await notices(ids.chair, "event_cancelled")).length, 1);
+    await assert.rejects(
+      db.as(user(ids.chair), `select public.respond_to_invite($1, 'declined')`, [await inviteOf(ids.chair)]),
+      /cancelled/,
+    );
+    await assert.rejects(save(ids.staff, { ...base(), id: eventId }), /cancelled/);
+  });
+
+  test("staff upload event files into the event's folder only", async () => {
+    const put = (name: string) =>
+      db.as(user(ids.staff), `insert into storage.objects (bucket_id, name) values ('internal-docs', $1) returning id`, [name]);
+    await put(`events/${eventId}/NOTICE.pdf`);
+    await assert.rejects(put(`events/00000000-0000-0000-0000-000000000000/x.pdf`), /row-level security/);
+    await assert.rejects(put(`events/not-a-uuid/x.pdf`), /row-level security/);
+    await assert.rejects(put(`random/x.pdf`), /row-level security/);
+    await assert.rejects(
+      db.as(user(ids.member), `insert into storage.objects (bucket_id, name) values ('internal-docs', $1)`, [`events/${eventId}/y.pdf`]),
+      /row-level security/,
+    );
+  });
+});

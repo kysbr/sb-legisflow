@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { Printer } from "lucide-react";
+import { CalendarPlus, Printer } from "lucide-react";
 import { FlagBadge } from "@/components/flag-badge";
 import { StatusBadge } from "@/components/status-badge";
 import { StatusStepper } from "@/components/status-stepper";
@@ -11,6 +11,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { byId, getLookups } from "@/lib/data";
 import { daysLeftLabel, formatDate, formatDateTime } from "@/lib/format";
 import { getMatterDetail } from "@/lib/matter";
+import { EVENT_STATUSES } from "@/lib/events";
 import { STATUS } from "@/lib/status";
 import { ACCESS_LEVELS, COMPLETENESS, PRIORITIES, REQUIRED_ACTIONS } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -193,9 +194,12 @@ async function MatterDetailView({ params }: { params: PageProps<"/console/matter
               <ul className="divide-y">
                 {detail.events.map((e) => (
                   <li key={e.id} className="py-2">
-                    <p className="font-medium">{e.title}</p>
+                    <Link href={`/console/calendar/${e.id}`} className={cn("font-medium text-primary underline-offset-4 hover:underline", e.status === "cancelled" && "line-through")}>
+                      {e.title}
+                    </Link>
                     <p className="text-sm text-muted-foreground">
-                      {formatDateTime(e.starts_at)}{e.venue && ` · ${e.venue}`} · {e.status}
+                      {formatDateTime(e.starts_at)}{e.venue && ` · ${e.venue}`}
+                      {e.status !== "scheduled" && ` · ${EVENT_STATUSES[e.status as keyof typeof EVENT_STATUSES]?.label ?? e.status}`}
                     </p>
                   </li>
                 ))}
@@ -288,9 +292,11 @@ async function MatterDetailView({ params }: { params: PageProps<"/console/matter
           <Section title="Upload file or new version">
             <UploadForm matterId={m.id} matterType={m.type} subject={m.subject} />
           </Section>
-          <Section title="Coming in later steps">
+          <Link href={`/console/calendar/new?matter=${m.ltn}`} className={cn(buttonVariants({ variant: "outline" }), "h-11 w-full gap-2")}>
+            <CalendarPlus aria-hidden="true" /> Schedule hearing
+          </Link>
+          <Section title="Coming in a later step">
             <ul className="list-inside list-disc text-sm text-muted-foreground">
-              <li>Schedule hearing</li>
               <li>Add action</li>
             </ul>
           </Section>

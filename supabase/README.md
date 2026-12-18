@@ -12,6 +12,7 @@ The migrations in [`migrations/`](migrations/) build the whole Master Legislativ
 | `20261217000100_register_matter.sql` | `register_matter()`, which saves a wizard registration in one transaction (matter, LTN, routing slips, status), and in-app notices for new referrals |
 | `20261218000100_documents_storage.sql` | The `internal-docs` (private) and `public-docs` (public) buckets, file access rules, and the stricter publish guard (public copy and complete metadata required) |
 | `20261219000100_public_portal.sql` | The `public_documents` view the Public Portal reads (safe columns plus each document's legal status: enacted, approved, amended or repealed), and public access to active officials' names and positions |
+| `20261220000100_scheduling.sql` | `save_event()` (an event with its matters and invitees in one step), reschedule and cancel rules (new time = rescheduled and everyone answers again; any visible change raises the .ics sequence; cancelled events are final), in-app invite notices, RSVPs closed on cancelled or held events, and event files under `events/{event id}/` |
 
 ## How the rules are enforced
 

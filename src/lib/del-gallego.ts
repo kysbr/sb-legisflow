@@ -21,3 +21,21 @@ export const BARANGAYS: Barangay[] = geo.features
 export function searchName(b: Pick<Barangay, "name">): string {
   return b.name.replace(/\s*\(.*\)$/, "");
 }
+
+/** The town centre, where the map's callout sits. */
+export const TOWN_CENTRE: Barangay = BARANGAYS.find((b) => b.center) ?? BARANGAYS[0];
+
+/** Degrees and minutes, as on a chart: 13°55′N 122°36′E. */
+export function dms(lat: number, lng: number): string {
+  const part = (v: number, pos: string, neg: string) => {
+    const a = Math.abs(v);
+    let d = Math.floor(a);
+    let m = Math.round((a - d) * 60);
+    if (m === 60) {
+      d += 1;
+      m = 0;
+    }
+    return `${d}°${String(m).padStart(2, "0")}′${v >= 0 ? pos : neg}`;
+  };
+  return `${part(lat, "N", "S")} ${part(lng, "E", "W")}`;
+}

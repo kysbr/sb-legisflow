@@ -29,10 +29,24 @@ export function LegalStatusBadge({ status, className }: { status: string; classN
 }
 
 /** Search box shared by the home and browse pages. Plain GET form: works without JavaScript. */
-export function SearchBox({ defaultValue, size = "lg" }: { defaultValue?: string; size?: "lg" | "md" }) {
+export function SearchBox({
+  defaultValue,
+  size = "lg",
+  tone = "default",
+}: {
+  defaultValue?: string;
+  size?: "lg" | "md";
+  /** "hero": a white pill with a gold button, for use over a photo. */
+  tone?: "default" | "hero";
+}) {
   const h = size === "lg" ? "h-12" : "h-11";
+  const hero = tone === "hero";
   return (
-    <form action="/browse" role="search" className="flex max-w-2xl gap-2">
+    <form
+      action="/browse"
+      role="search"
+      className={cn("flex max-w-2xl gap-2", hero && "rounded-full bg-white p-1.5 shadow-xl shadow-navy/30")}
+    >
       <label htmlFor="q" className="sr-only">
         {t.public.searchPlaceholder}
       </label>
@@ -44,14 +58,20 @@ export function SearchBox({ defaultValue, size = "lg" }: { defaultValue?: string
         placeholder={t.public.searchPlaceholder}
         className={cn(
           h,
-          "min-w-0 flex-1 rounded-lg border border-input bg-background px-4 text-base shadow-xs outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+          "min-w-0 flex-1 px-4 text-base outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+          hero
+            ? "rounded-full bg-transparent text-navy placeholder:text-muted-foreground"
+            : "rounded-lg border border-input bg-background shadow-xs",
         )}
       />
       <button
         type="submit"
         className={cn(
           h,
-          "rounded-lg bg-primary px-5 font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+          "px-5 font-semibold focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+          hero
+            ? "rounded-full bg-highlight px-4 text-highlight-foreground hover:bg-highlight/90 sm:px-6"
+            : "rounded-lg bg-primary text-primary-foreground hover:bg-primary/90",
         )}
       >
         {t.public.search}

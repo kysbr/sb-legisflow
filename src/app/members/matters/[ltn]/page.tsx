@@ -6,6 +6,7 @@ import { FileText } from "lucide-react";
 import { AcknowledgeButton } from "@/components/acknowledge-button";
 import { CommentForm } from "@/components/comment-form";
 import { FlagBadge } from "@/components/flag-badge";
+import { FollowButton } from "@/components/follow-button";
 import { StatusBadge } from "@/components/status-badge";
 import { StatusStepper } from "@/components/status-stepper";
 import { buttonVariants } from "@/components/ui/button";
@@ -70,6 +71,8 @@ async function MatterProgress({ params }: { params: PageProps<"/members/matters/
           {detail.flag && detail.daysLeft != null && <span className="text-sm text-muted-foreground">{daysLeftLabel(detail.daysLeft)}</span>}
         </div>
       </header>
+
+      <FollowButton matterId={m.id} ltn={m.ltn} />
 
       <section aria-label="Progress" className="rounded-lg border bg-card p-4">
         <StatusStepper status={m.status_code} />

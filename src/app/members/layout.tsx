@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { AppShell } from "@/components/app-shell";
 import { CONSOLE_ROLES, MEMBER_PORTAL_ROLES, requireRole } from "@/lib/auth";
 import { t } from "@/lib/i18n";
+import { getUnreadCount } from "@/lib/notifications";
 
 export const metadata: Metadata = { title: t.members.title };
 
@@ -18,11 +19,13 @@ const nav = [
 
 export default async function MembersLayout({ children }: LayoutProps<"/members">) {
   const user = await requireRole(MEMBER_PORTAL_ROLES, "/members");
+  const unread = await getUnreadCount();
   return (
     <AppShell
       title={t.members.title}
       nav={nav}
       user={user}
+      unread={unread}
       switchTo={
         CONSOLE_ROLES.includes(user.role)
           ? { href: "/console", label: t.console.title }

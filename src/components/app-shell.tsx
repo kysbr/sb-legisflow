@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Bell } from "lucide-react";
 import { NavLink } from "@/components/nav-link";
 import { Seal } from "@/components/seal";
 import { signOut } from "@/app/login/actions";
@@ -16,6 +17,7 @@ export function AppShell({
   nav,
   user,
   switchTo,
+  unread,
   children,
 }: {
   title: string;
@@ -23,6 +25,8 @@ export function AppShell({
   user: CurrentUser;
   /** A link to the other signed-in interface, for roles that may use both. */
   switchTo?: { href: string; label: string };
+  /** Unread notifications, for the bell. */
+  unread?: number;
   children: React.ReactNode;
 }) {
   return (
@@ -34,6 +38,20 @@ export function AppShell({
             <span className="block text-sm font-semibold">{t.org.system}</span>
             <span className="block text-xs opacity-80">{title}</span>
           </Link>
+          {unread !== undefined && (
+            <Link
+              href="/members/notifications"
+              className="relative ml-auto grid size-10 place-items-center rounded-md hover:bg-sidebar-accent"
+              aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}
+            >
+              <Bell aria-hidden="true" className="size-5" />
+              {unread > 0 && (
+                <span aria-hidden="true" className="absolute top-1 right-1 grid min-w-5 place-items-center rounded-full bg-highlight px-1 text-xs font-semibold text-highlight-foreground">
+                  {unread > 99 ? "99+" : unread}
+                </span>
+              )}
+            </Link>
+          )}
         </div>
         <nav
           aria-label={title}

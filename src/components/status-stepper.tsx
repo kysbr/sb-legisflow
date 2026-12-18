@@ -1,21 +1,7 @@
 import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { StatusCode } from "@/lib/status";
+import { STAGES as STEPS, type StatusCode } from "@/lib/status";
 
-/** The member-facing flow from the plan, and which status codes belong to each step. */
-const STEPS: { label: string; codes: StatusCode[] }[] = [
-  { label: "Received", codes: ["REC", "VAL", "RTR"] },
-  { label: "Referred", codes: ["REF", "ACK"] },
-  { label: "Committee study", codes: ["REV", "STD"] },
-  { label: "Hearing", codes: ["HEA"] },
-  { label: "Committee report", codes: ["REP"] },
-  { label: "Session", codes: ["SES"] },
-  { label: "Approved", codes: ["APP"] },
-  { label: "Signature", codes: ["SIG"] },
-  { label: "Mayoral action", codes: ["MAY"] },
-  { label: "Released", codes: ["REL"] },
-  { label: "Archived", codes: ["ARC"] },
-];
 
 /**
  * Where a matter is in the flow. Steps can be skipped (not every matter needs a

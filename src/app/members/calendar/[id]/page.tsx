@@ -93,7 +93,7 @@ async function MemberEvent({ params }: Pick<PageProps<"/members/calendar/[id]">,
           <h2 id="matters" className="text-lg font-semibold">Matters taken up</h2>
           <ul className="divide-y rounded-lg border bg-card">
             {event.matters.map((m) => (
-              <li key={m.id} className="p-3"><span className="font-mono text-sm">{m.ltn}</span> · {m.subject}</li>
+              <li key={m.id} className="p-3"><Link href={`/members/matters/${m.ltn}`} className="text-primary underline-offset-4 hover:underline"><span className="font-mono text-sm">{m.ltn}</span> · {m.subject}</Link></li>
             ))}
           </ul>
         </section>

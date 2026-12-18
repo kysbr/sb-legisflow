@@ -15,7 +15,8 @@ import { EVENT_STATUSES } from "@/lib/events";
 import { STATUS } from "@/lib/status";
 import { ACCESS_LEVELS, COMPLETENESS, PRIORITIES, REQUIRED_ACTIONS } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { ChangeStatusForm, CommentForm, TrackingForm } from "./forms";
+import { ChangeStatusForm, TrackingForm } from "./forms";
+import { CommentForm } from "@/components/comment-form";
 import { UploadForm } from "./upload-form";
 import { documentTypeLabel, versionLabel } from "@/lib/document-names";
 

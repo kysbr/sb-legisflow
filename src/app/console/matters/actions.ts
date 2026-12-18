@@ -88,19 +88,3 @@ export async function updateTracking(_prev: FormState, form: FormData): Promise<
   revalidatePath(`/console/matters/${ltn}`);
   return { ok: "Saved." };
 }
-
-export async function addComment(_prev: FormState, form: FormData): Promise<FormState> {
-  const user = await getCurrentUser();
-  const supabase = await createClient();
-  if (!user || !supabase) return { error: "Please sign in again." };
-
-  const body = String(form.get("body") ?? "").trim();
-  if (!body) return { error: "Write a comment first." };
-  const { error } = await supabase
-    .from("comments")
-    .insert({ matter_id: String(form.get("matter_id")), user_id: user.id, body });
-  if (error) return { error: explain(error.message) };
-
-  revalidatePath(`/console/matters/${String(form.get("ltn"))}`);
-  return { ok: "Comment added." };
-}

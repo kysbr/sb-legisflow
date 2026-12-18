@@ -40,11 +40,11 @@ export type EventRow = {
   venue: string | null;
   online_link: string | null;
   status: EventStatus;
+  committee_id: string | null;
 };
 
 export type EventDetail = EventRow & {
   agenda: string | null;
-  committee_id: string | null;
   sequence: number;
   created_by: string | null;
   updated_at: string;
@@ -56,7 +56,7 @@ export type EventDetail = EventRow & {
   files: { id: string; title: string; doc_type: string; file_name: string | null; uploaded_at: string }[];
 };
 
-const ROW = "id, type, title, starts_at, ends_at, venue, online_link, status";
+const ROW = "id, type, title, starts_at, ends_at, venue, online_link, status, committee_id";
 
 export function eventTypeLabel(v: string): string {
   return EVENT_TYPES.find((t) => t.value === v)?.label ?? v;

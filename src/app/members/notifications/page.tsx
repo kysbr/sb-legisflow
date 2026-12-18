@@ -15,7 +15,7 @@ export default function MembersNotificationsPage() {
   return (
     <div className="max-w-3xl space-y-6">
       <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Notifications</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-navy">Notifications</h1>
         <p className="text-muted-foreground">New referrals, invitations and their changes, and status changes on matters you follow.</p>
       </div>
       <Suspense fallback={<p className="text-muted-foreground">Loading…</p>}>
@@ -50,7 +50,7 @@ async function Notices() {
       {notices.length === 0 ? (
         <p className="rounded-lg border border-dashed p-6 text-center text-muted-foreground">No notifications yet.</p>
       ) : (
-        <ul className="divide-y rounded-lg border bg-card">
+        <ul className="divide-y rounded-xl border bg-card shadow-xs">
           {notices.map((n) => {
             const Icon = n.event_id ? CalendarDays : n.matter_id ? FileText : Bell;
             return (
@@ -78,7 +78,7 @@ async function Notices() {
         </ul>
       )}
 
-      <section aria-labelledby="email-pref" className="space-y-2 rounded-lg border bg-card p-4">
+      <section aria-labelledby="email-pref" className="space-y-2 rounded-xl border bg-card shadow-xs p-4">
         <h2 id="email-pref" className="flex items-center gap-2 font-semibold"><Mail aria-hidden="true" className="size-5" /> Email</h2>
         <p className="text-sm">
           {emailOn

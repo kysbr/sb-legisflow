@@ -11,7 +11,7 @@ export default function NewMatterPage() {
   return (
     <div className="max-w-3xl space-y-6">
       <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">New matter</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-navy">New matter</h1>
         <p className="text-muted-foreground">Register, upload, assign and route. The LTN is generated when you route.</p>
       </div>
       <Suspense fallback={<p className="text-muted-foreground">Loading…</p>}>

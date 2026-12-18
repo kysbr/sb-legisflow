@@ -62,7 +62,7 @@ async function MatterDetailView({ params }: { params: PageProps<"/console/matter
 
       <header className="space-y-3">
         <p className="font-mono text-sm text-muted-foreground">{m.ltn}</p>
-        <h1 className="text-2xl font-semibold tracking-tight">{m.subject}</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-navy">{m.subject}</h1>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <StatusBadge code={m.status_code} />
           <FlagBadge flag={detail.flag} />
@@ -77,7 +77,7 @@ async function MatterDetailView({ params }: { params: PageProps<"/console/matter
 
       <FollowButton matterId={m.id} ltn={m.ltn} />
 
-      <section aria-label="Progress" className="rounded-lg border bg-card p-4">
+      <section aria-label="Progress" className="rounded-xl border bg-card shadow-xs p-4">
         <StatusStepper status={m.status_code} />
       </section>
 
@@ -309,7 +309,7 @@ async function MatterDetailView({ params }: { params: PageProps<"/console/matter
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="space-y-3 rounded-lg border bg-card p-4">
+    <section className="space-y-3 rounded-xl border bg-card shadow-xs p-4">
       <h2 className="font-semibold">{title}</h2>
       {children}
     </section>

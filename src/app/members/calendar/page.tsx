@@ -12,7 +12,7 @@ export default function MembersCalendarPage({ searchParams }: PageProps<"/member
   return (
     <div className="space-y-8">
       <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Calendar & invites</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-navy">Calendar & invites</h1>
         <p className="text-muted-foreground">Hearings and sessions. Answer your invitations so the SB Office knows who is coming.</p>
       </div>
       <Suspense fallback={<p className="text-muted-foreground">Loading your invitations…</p>}>

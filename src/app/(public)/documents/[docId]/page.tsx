@@ -63,7 +63,7 @@ async function DocumentDetail({ params }: { params: PageProps<"/documents/[docId
           <LegalStatusBadge status={doc.legal_status} />
           {doc.doc_id && <span className="font-mono">{doc.doc_id}</span>}
         </p>
-        <h1 className="text-2xl font-semibold tracking-tight text-balance text-primary sm:text-3xl">{doc.title}</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-navy text-balance text-primary sm:text-3xl">{doc.title}</h1>
       </header>
 
       {repealedBy.length > 0 && (
@@ -118,7 +118,7 @@ async function DocumentDetail({ params }: { params: PageProps<"/documents/[docId
         </div>
 
         <aside className="space-y-4 lg:order-none">
-          <dl className="divide-y rounded-lg border bg-card text-sm">
+          <dl className="divide-y rounded-xl border bg-card shadow-xs text-sm">
             <Item label="Date approved" value={formatDate(doc.date_approved)} />
             <Item label="Published on this site" value={formatDate(doc.published_at)} />
             {committee && <Item label="Committee" value={committee} />}

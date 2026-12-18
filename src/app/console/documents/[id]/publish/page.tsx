@@ -39,7 +39,7 @@ async function Publish({ params }: { params: PageProps<"/console/documents/[id]/
         <span aria-hidden="true"> / </span>Publish
       </nav>
       <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Publish to the public site</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-navy">Publish to the public site</h1>
         <p className="text-muted-foreground">
           {documentTypeLabel(doc.doc_type)} · <span className="font-mono text-sm">{doc.file_name}</span>
           {matter && <> · <Link className="underline underline-offset-4" href={`/console/matters/${matter.ltn}`}>{matter.ltn}</Link></>}

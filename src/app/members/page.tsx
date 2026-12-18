@@ -46,7 +46,7 @@ async function Home() {
   return (
     <div className="space-y-8">
       <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Welcome, {user.name}</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-navy">Welcome, {user.name}</h1>
         <p className="text-muted-foreground">
           {mine.length > 0
             ? `Your committees: ${mine.map((m) => m.committee.name).join(", ")}.`
@@ -54,7 +54,7 @@ async function Home() {
         </p>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid items-start gap-6 lg:grid-cols-2">
         {myActions.length > 0 && (
           <Card title="Your action items" count={myActions.length} href="/members/matters">
             <ActionList
@@ -113,7 +113,7 @@ async function Home() {
 
 function Card({ title, count, href, children }: { title: string; count?: number; href: string; children: React.ReactNode }) {
   return (
-    <section className="space-y-2 rounded-lg border bg-card p-4" aria-label={title}>
+    <section className="space-y-2 rounded-xl border bg-card shadow-xs p-4" aria-label={title}>
       <div className="flex items-center justify-between gap-3">
         <h2 className="font-semibold">
           {title}

@@ -22,7 +22,7 @@ export default function MembersMattersPage({ searchParams }: PageProps<"/members
   return (
     <div className="space-y-6">
       <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Matter tracker</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-navy">Matter tracker</h1>
         <p className="text-muted-foreground">Where every matter stands, what is next, and when it is due.</p>
       </div>
       <Suspense fallback={<p className="text-muted-foreground">Loading matters…</p>}>
@@ -60,7 +60,7 @@ async function Tracker({ searchParams }: { searchParams: PageProps<"/members/mat
 
   return (
     <>
-      <form className="grid gap-3 rounded-lg border bg-card p-4 sm:grid-cols-2 lg:grid-cols-4" role="search" aria-label="Filter matters">
+      <form className="grid gap-3 rounded-xl border bg-card shadow-xs p-4 sm:grid-cols-2 lg:grid-cols-4" role="search" aria-label="Filter matters">
         <label className="space-y-1 sm:col-span-2">
           <span className="text-sm font-medium">Search</span>
           <input name="q" type="search" defaultValue={q} placeholder="LTN, subject or source" className={inputClass} />
@@ -104,7 +104,7 @@ async function Tracker({ searchParams }: { searchParams: PageProps<"/members/mat
           {/* Phones: cards. Larger screens: a table. */}
           <ul className="space-y-3 md:hidden">
             {rows.map((m) => (
-              <li key={m.id} className="space-y-2 rounded-lg border bg-card p-4">
+              <li key={m.id} className="space-y-2 rounded-xl border bg-card shadow-xs p-4">
                 <Link href={`/members/matters/${m.ltn}`} className="block text-primary underline-offset-4 hover:underline">
                   <span className="block font-mono text-sm">{m.ltn}</span>
                   <span className="font-medium">{m.subject}</span>

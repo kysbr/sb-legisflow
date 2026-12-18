@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Edit event" };
 export default function EditEventPage({ params }: PageProps<"/console/calendar/[id]/edit">) {
   return (
     <div className="max-w-4xl space-y-6">
-      <h1 className="text-2xl font-semibold tracking-tight">Edit or reschedule</h1>
+      <h1 className="text-2xl font-bold tracking-tight text-navy">Edit or reschedule</h1>
       <Suspense fallback={<p className="text-muted-foreground">Loading…</p>}>
         <EditEvent params={params} />
       </Suspense>

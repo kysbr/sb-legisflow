@@ -13,7 +13,7 @@ export default async function CategoriesPage() {
   return (
     <div className="space-y-6">
       <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Browse by subject</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-navy">Browse by subject</h1>
         <p className="text-muted-foreground">Every published document is filed under one subject area.</p>
       </div>
       <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
@@ -22,7 +22,7 @@ export default async function CategoriesPage() {
             <li key={c.code}>
               <Link
                 href={`/browse?category=${c.code}`}
-                className="flex h-full items-center justify-between gap-3 rounded-lg border bg-card p-4 font-medium hover:bg-muted"
+                className="flex h-full items-center justify-between gap-3 rounded-xl border bg-card shadow-xs p-4 font-medium hover:bg-muted"
               >
                 {c.name}
                 <span className="text-sm text-muted-foreground">

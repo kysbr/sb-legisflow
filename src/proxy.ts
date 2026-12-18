@@ -43,11 +43,16 @@ export async function proxy(request: NextRequest) {
   if (isConsole && !CONSOLE_ROLES.has(role ?? "")) {
     return redirectWithCookies(request, response, "/members", "");
   }
+  // The management view is for the Vice Mayor and the SB Secretary only.
+  if ((pathname === "/members/board" || pathname.startsWith("/members/board/")) && !BOARD_ROLES.has(role ?? "")) {
+    return redirectWithCookies(request, response, "/members", "");
+  }
 
   return response;
 }
 
 const CONSOLE_ROLES = new Set(["admin", "staff"]);
+const BOARD_ROLES = new Set(["admin", "presiding_officer"]);
 
 /** Redirects while keeping any refreshed session cookies. */
 function redirectWithCookies(request: NextRequest, from: NextResponse, pathname: string, search: string) {

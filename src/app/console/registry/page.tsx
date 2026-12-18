@@ -9,6 +9,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { byId, getLookups } from "@/lib/data";
 import { daysLeftLabel, formatDate } from "@/lib/format";
+import { BOARD_GROUPS } from "@/lib/board-groups";
 import { queryRegistry, readFilters, type RegistryFilters, type SortKey } from "@/lib/registry";
 import { STATUS, STATUS_CODES } from "@/lib/status";
 import type { Flag } from "@/lib/types";
@@ -36,6 +37,7 @@ async function Registry({ searchParams }: { searchParams: PageProps<"/console/re
   const f = readFilters(await searchParams);
   const [rows, { committees, types }] = await Promise.all([queryRegistry(f), getLookups()]);
   const committee = byId(committees);
+  const group = BOARD_GROUPS.find((g) => g.key === f.group);
   const thisYear = new Date().getUTCFullYear();
   const years = Array.from({ length: 5 }, (_, i) => String(thisYear + 1 - i));
   const exportHref = `/console/registry/export?${new URLSearchParams(
@@ -56,6 +58,7 @@ async function Registry({ searchParams }: { searchParams: PageProps<"/console/re
         <Filter name="year" label="Year received" value={f.year} options={years.map((y) => [y, y])} />
         <Filter name="flag" label="Flag" value={f.flag}
           options={[...(Object.keys(FLAGS) as Flag[]).map((k) => [k, FLAGS[k].label] as [string, string]), ["finished", "Finished"]]} />
+        {group && <input type="hidden" name="group" value={group.key} />}
         {f.sort && <input type="hidden" name="sort" value={f.sort} />}
         {f.dir && <input type="hidden" name="dir" value={f.dir} />}
         <div className="flex items-end gap-2 lg:col-span-5">
@@ -67,6 +70,12 @@ async function Registry({ searchParams }: { searchParams: PageProps<"/console/re
       <div className="flex items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground" role="status">
           {rows.length} {rows.length === 1 ? "matter" : "matters"}
+          {group && (
+            <>
+              {" "}in <span className="font-medium text-foreground">{group.label}</span> ({group.codes.join(", ")}) ·{" "}
+              <Link href="/console/registry" className="text-primary underline underline-offset-4">show all</Link>
+            </>
+          )}
         </p>
         <a href={exportHref} download className={cn(buttonVariants({ variant: "outline" }), "h-10 gap-2")}>
           <Download aria-hidden="true" /> Export CSV

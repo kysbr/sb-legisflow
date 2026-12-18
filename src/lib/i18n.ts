@@ -43,6 +43,7 @@ const en = {
       calendar: "Calendar & invites",
       committees: "My committees",
       notifications: "Notifications",
+      board: "Management view",
     },
   },
   auth: {

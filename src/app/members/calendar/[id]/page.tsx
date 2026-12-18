@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 import { getCurrentUser } from "@/lib/auth";
 import { byId, getLookups } from "@/lib/data";
 import { documentTypeLabel } from "@/lib/document-names";
-import { RSVPS, eventTypeLabel, getEvent } from "@/lib/events";
+import { RSVPS, eventTypeLabel, getAttendance, getEvent, type Attendee } from "@/lib/events";
 
 export const metadata: Metadata = { title: "Hearing or session" };
 
@@ -99,6 +99,12 @@ async function MemberEvent({ params }: Pick<PageProps<"/members/calendar/[id]">,
         </section>
       )}
 
+      {event.status === "done" && (
+        <Suspense fallback={null}>
+          <HearingRecord eventId={event.id} othersPresent={event.others_present} recommendation={event.recommendation} />
+        </Suspense>
+      )}
+
       {event.files.length > 0 && (
         <section aria-labelledby="files" className="space-y-2">
           <h2 id="files" className="text-lg font-semibold">Files</h2>
@@ -118,5 +124,47 @@ async function MemberEvent({ params }: Pick<PageProps<"/members/calendar/[id]">,
         </section>
       )}
     </article>
+  );
+}
+
+/** What the SB Secretary recorded after the event: read-only here. */
+async function HearingRecord({ eventId, othersPresent, recommendation }: { eventId: string; othersPresent: string | null; recommendation: string | null }) {
+  const present = await getAttendance(eventId);
+  const members = present.filter((p) => !p.is_guest);
+  const guests = present.filter((p) => p.is_guest);
+  return (
+    <section aria-labelledby="record" className="space-y-4">
+      <h2 id="record" className="text-lg font-semibold">Hearing record</h2>
+      <div className="space-y-1">
+        <h3 className="text-sm font-medium text-muted-foreground">Recommendation</h3>
+        {recommendation ? <p className="max-w-measure whitespace-pre-line">{recommendation}</p> : <p className="text-muted-foreground">None recorded.</p>}
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <People title={`Members present (${members.length})`} people={members} empty="No attendance recorded." />
+        <div className="space-y-1">
+          <People title="Guests present" people={guests} empty="" />
+          {othersPresent && (
+            <p className="whitespace-pre-line text-sm">{othersPresent}</p>
+          )}
+          {guests.length === 0 && !othersPresent && <p className="text-sm text-muted-foreground">None recorded.</p>}
+        </div>
+      </div>
+      <p className="text-xs text-muted-foreground">Recorded by the Office of the SB Secretary. Ask the office if something is wrong.</p>
+    </section>
+  );
+}
+
+function People({ title, people, empty }: { title: string; people: Attendee[]; empty: string }) {
+  return (
+    <div className="space-y-1">
+      <h3 className="text-sm font-medium text-muted-foreground">{title}</h3>
+      {people.length === 0 ? (empty && <p className="text-sm text-muted-foreground">{empty}</p>) : (
+        <ul className="divide-y divide-rule border-y border-rule text-sm">
+          {people.map((p, i) => (
+            <li key={i} className="py-1.5">{p.name}{p.title && <span className="text-muted-foreground"> · {p.title}</span>}</li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }

@@ -142,3 +142,24 @@ export async function recordEventUpload(input: {
   revalidatePath(`/members/calendar/${input.eventId}`);
   return { ok: `Saved as ${plan.fileName}.` };
 }
+
+/** Who was present, others who attended and the recommendation. Marks the event held. */
+export async function saveHearingRecord(_prev: FormState, form: FormData): Promise<FormState> {
+  const supabase = await consoleClient();
+  if (!supabase) return { error: "Only the SB Secretary and legislative staff can record a hearing." };
+  const id = String(form.get("id") ?? "");
+  if (!UUID.test(id)) return { error: "Event not found." };
+
+  const { error } = await supabase.rpc("save_hearing_record", {
+    p: {
+      event_id: id,
+      present_ids: form.getAll("present").map(String).filter((v) => UUID.test(v)),
+      others_present: String(form.get("others_present") ?? ""),
+      recommendation: String(form.get("recommendation") ?? ""),
+    },
+  });
+  if (error) return { error: error.message };
+  revalidatePath("/console", "layout");
+  revalidatePath("/members", "layout");
+  return { ok: "Record saved. The event is marked held." };
+}

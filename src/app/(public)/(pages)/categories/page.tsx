@@ -13,16 +13,16 @@ export default async function CategoriesPage() {
   return (
     <div className="space-y-6">
       <div className="space-y-1">
-        <h1 className="text-2xl font-bold tracking-tight text-navy">Browse by subject</h1>
+        <h1 className="text-3xl font-semibold text-navy">Browse by subject</h1>
         <p className="text-muted-foreground">Every published document is filed under one subject area.</p>
       </div>
-      <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+      <ul className="grid border-t border-rule sm:grid-cols-2 sm:gap-x-10 lg:grid-cols-3">
         {categories.map((c) =>
           c.count > 0 ? (
             <li key={c.code}>
               <Link
                 href={`/browse?category=${c.code}`}
-                className="flex h-full items-center justify-between gap-3 rounded-xl border bg-card shadow-xs p-4 font-medium hover:bg-muted"
+                className="flex h-full items-center justify-between gap-3 border-b border-rule py-3 font-medium text-primary hover:bg-muted hover:underline underline-offset-4"
               >
                 {c.name}
                 <span className="text-sm text-muted-foreground">
@@ -31,7 +31,7 @@ export default async function CategoriesPage() {
               </Link>
             </li>
           ) : (
-            <li key={c.code} className="flex items-center justify-between gap-3 rounded-lg border border-dashed p-4 text-muted-foreground">
+            <li key={c.code} className="flex items-center justify-between gap-3 border-b border-rule py-3 text-muted-foreground">
               {c.name}
               <span className="text-sm">None yet</span>
             </li>

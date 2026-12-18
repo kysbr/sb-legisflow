@@ -39,3 +39,11 @@ export function dms(lat: number, lng: number): string {
   };
   return `${part(lat, "N", "S")} ${part(lng, "E", "W")}`;
 }
+
+/**
+ * The Municipal Hall, from OpenStreetMap node 5577347321 ("Del Gallego
+ * Municipal Government", amenity=townhall). OSM also has a way named "Del
+ * Gallego Municipal Building" about 700 m north-west (way 1024382042).
+ * TODO(SB Office): confirm which one is the hall and correct this point.
+ */
+export const MUNICIPAL_HALL = { name: "Municipal Hall", lng: 122.5961044, lat: 13.9216199 };

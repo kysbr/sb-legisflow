@@ -2,17 +2,15 @@
 
 import "maplibre-gl/dist/maplibre-gl.css";
 import { useEffect, useRef, useState } from "react";
-import type { Map as MapLibreMap, MapGeoJSONFeature, Popup, StyleSpecification } from "maplibre-gl";
-import { Mountain, RotateCcw, Square } from "lucide-react";
-import { BARANGAYS, DEL_GALLEGO as geo, dms, searchName, TOWN_CENTRE, type Barangay } from "@/lib/del-gallego";
+import type { Map as MapLibreMap, MapGeoJSONFeature, NavigationControl, PaddingOptions, Popup, StyleSpecification } from "maplibre-gl";
+import { BARANGAYS, DEL_GALLEGO as geo, dms, MUNICIPAL_HALL, searchName, type Barangay } from "@/lib/del-gallego";
 import { cn } from "@/lib/utils";
 
 /**
- * A 3D satellite globe that flies in from Earth to Del Gallego: the
- * Philippines, then Camarines Sur, then the town on real terrain with its
- * boundary in gold and its barangays. Drag to move, right-drag (or two
- * fingers) to tilt and turn, Ctrl/⌘ + scroll to zoom. Tap a barangay for its
- * records.
+ * A 3D satellite map of Del Gallego that the page steers: each `stop` moves
+ * the camera (the Philippines, Camarines Sur, the town, the Municipal Hall),
+ * and `interactive` hands it to the visitor at the end. Before that it ignores
+ * pointer input, so scrolling the page is never caught by the map.
  *
  * Imagery: Sentinel-2 cloudless 2018 by EOX (CC BY-NC-SA 4.0, free for
  * non-commercial use such as this public records site). Elevation: Mapzen
@@ -21,6 +19,9 @@ import { cn } from "@/lib/utils";
  * (src/data/del-gallego.json).
  */
 
+export type StopId = "ph" | "cs" | "dg" | "hall" | "free";
+export type MapApi = { show: (b: Barangay) => void };
+
 const IMAGERY = "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2018_3857/default/g/{z}/{y}/{x}.jpg";
 const TERRAIN = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png";
 const GLYPHS = "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf";
@@ -28,20 +29,17 @@ const NAVY = "#102a66";
 const BLUE = "#1d3f8f";
 const GOLD = "#f2c230";
 const EXAGGERATION = 1.8;
+const TOWN_VIEW = { pitch: 58, bearing: -12 };
 
 const [W, S, E, N] = geo.bbox as [number, number, number, number];
-const BOUNDS: [[number, number], [number, number]] = [[W, S], [E, N]];
-const TOWN = TOWN_CENTRE;
-const HOME = { pitch: 58, bearing: -12 };
 
 type Camera = { center: [number, number]; zoom: number; pitch: number; bearing: number };
-const STAGES: { id: string; label: string; camera: Camera | null }[] = [
-  { id: "earth", label: "Earth", camera: { center: [TOWN.lng, TOWN.lat - 4], zoom: 1.25, pitch: 0, bearing: 0 } },
-  { id: "ph", label: "The Philippines", camera: { center: [121.9, 12.6], zoom: 4.4, pitch: 20, bearing: 0 } },
-  { id: "cs", label: "Camarines Sur", camera: { center: [123.05, 13.62], zoom: 7.7, pitch: 48, bearing: -12 } },
-  { id: "dg", label: "Del Gallego", camera: null },
-];
-type StageIndex = 0 | 1 | 2 | 3;
+const CAMERAS: Partial<Record<StopId, Camera>> = {
+  ph: { center: [121.9, 12.4], zoom: 4.3, pitch: 0, bearing: 0 },
+  cs: { center: [123.0, 13.65], zoom: 7.9, pitch: 45, bearing: -10 },
+  // Past about zoom 14 the 10 m satellite imagery turns soft.
+  hall: { center: [MUNICIPAL_HALL.lng, MUNICIPAL_HALL.lat], zoom: 13.6, pitch: 60, bearing: 24 },
+};
 
 const PLACES: GeoJSON.FeatureCollection = {
   type: "FeatureCollection",
@@ -60,6 +58,7 @@ const PLACES: GeoJSON.FeatureCollection = {
 
 function buildStyle(): StyleSpecification {
   const fade = (from: number, to: number, value = 1): unknown => ["interpolate", ["linear"], ["zoom"], from, 0, to, value];
+  const brgy = ["all", ["==", ["get", "kind"], "barangay"], ["!=", ["get", "center"], true]];
   return {
     version: 8,
     projection: { type: "globe" },
@@ -104,7 +103,7 @@ function buildStyle(): StyleSpecification {
       { id: "dg-line", type: "line", source: "dg", filter: ["==", ["get", "kind"], "boundary"], minzoom: 6,
         paint: { "line-color": GOLD, "line-width": ["interpolate", ["linear"], ["zoom"], 7, 1.5, 11, 3] },
         layout: { "line-join": "round" } },
-      { id: "dg-brgy", type: "circle", source: "dg", filter: ["all", ["==", ["get", "kind"], "barangay"], ["!=", ["get", "center"], true]], minzoom: 9.5,
+      { id: "dg-brgy", type: "circle", source: "dg", filter: brgy, minzoom: 9.5,
         paint: {
           "circle-radius": ["interpolate", ["linear"], ["zoom"], 10, 4, 14, 8],
           "circle-color": "#ffffff",
@@ -114,7 +113,7 @@ function buildStyle(): StyleSpecification {
           "circle-opacity": fade(9.5, 10.2) as number,
           "circle-stroke-opacity": fade(9.5, 10.2) as number,
         } },
-      { id: "dg-brgy-label", type: "symbol", source: "dg", filter: ["all", ["==", ["get", "kind"], "barangay"], ["!=", ["get", "center"], true]], minzoom: 10.3,
+      { id: "dg-brgy-label", type: "symbol", source: "dg", filter: brgy, minzoom: 10.3,
         layout: {
           "text-field": ["get", "name"], "text-font": ["Noto Sans Bold"],
           "text-size": ["interpolate", ["linear"], ["zoom"], 10.5, 11, 14, 14],
@@ -152,30 +151,46 @@ function escapeHtml(s: string): string {
   return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] as string);
 }
 
-/** The camera that frames Del Gallego in 3D, for the current map size. */
-function townCamera(map: MapLibreMap, threeD: boolean): Camera {
-  const fit = map.cameraForBounds(BOUNDS, { padding: 36 });
-  const c = (fit?.center as { lng: number; lat: number } | undefined) ?? { lng: TOWN.lng, lat: TOWN.lat };
-  return {
-    // Nudge south so the tilted view keeps the coast in frame.
-    center: [c.lng + (threeD ? 0.02 : 0), c.lat - (threeD ? 0.02 : 0)],
-    zoom: (fit?.zoom ?? 10.8) - (threeD ? 0.05 : 0),
-    pitch: threeD ? HOME.pitch : 0,
-    bearing: threeD ? HOME.bearing : 0,
-  };
+/** Keep the map's subject clear of the caption: beside it on wide screens, above it on phones. */
+function paddingFor(el: HTMLElement): Required<PaddingOptions> {
+  const { width, height } = el.getBoundingClientRect();
+  return width >= 768
+    ? { left: Math.min(480, width * 0.42), right: 40, top: 40, bottom: 40 }
+    : { left: 16, right: 16, top: 24, bottom: Math.round(height * 0.42) };
 }
 
-export function DelGallegoMap({ className }: { className?: string }) {
+/** Mercator y of a latitude, in world units (0..1). */
+function mercY(lat: number): number {
+  const r = (lat * Math.PI) / 180;
+  return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2;
+}
+
+/** The zoom at which Del Gallego's bounds fill a w × h pixel box (512 px world at zoom 0). */
+function fitZoom(w: number, h: number): number {
+  const dx = ((E - W) / 360) * 512;
+  const dy = (mercY(S) - mercY(N)) * 512;
+  return Math.log2(Math.min(Math.max(w, 120) / dx, Math.max(h, 120) / dy));
+}
+
+const HANDLERS = ["dragPan", "scrollZoom", "boxZoom", "dragRotate", "keyboard", "doubleClickZoom", "touchZoomRotate"] as const;
+
+export function DelGallegoMap({
+  stop,
+  interactive,
+  apiRef,
+  className,
+}: {
+  stop: StopId;
+  interactive: boolean;
+  apiRef?: React.RefObject<MapApi | null>;
+  className?: string;
+}) {
   const box = useRef<HTMLDivElement>(null);
-  const frame = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
+  const navRef = useRef<NavigationControl | null>(null);
   const popupRef = useRef<Popup | null>(null);
-  const showRef = useRef<(b: Barangay) => void>(() => {});
-  const goRef = useRef<(i: StageIndex) => void>(() => {});
+  const reduceMotion = useRef(false);
   const [state, setState] = useState<"loading" | "ready" | "unsupported" | "error">("loading");
-  const [stage, setStage] = useState<StageIndex>(0);
-  const [threeD, setThreeD] = useState(true);
-  const threeDRef = useRef(true);
 
   useEffect(() => {
     if (!box.current) return;
@@ -185,65 +200,46 @@ export function DelGallegoMap({ className }: { className?: string }) {
       return;
     }
     let cancelled = false;
-    let introRun = 0; // bumped to cancel the fly-in
-    let observer: IntersectionObserver | null = null;
-    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    reduceMotion.current = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     import("maplibre-gl").then(({ default: maplibregl }) => {
       if (cancelled || !box.current) return;
-      const start = STAGES[0].camera as Camera;
       const map = new maplibregl.Map({
         container: box.current,
         style: buildStyle(),
-        center: reduceMotion ? [TOWN.lng, TOWN.lat] : start.center,
-        zoom: reduceMotion ? 10.6 : start.zoom,
+        ...(CAMERAS.ph as Camera),
         minZoom: 0.6,
-        maxZoom: 16,
+        maxZoom: 16.5,
         maxPitch: 75,
         cooperativeGestures: true,
         attributionControl: { compact: true },
       });
       mapRef.current = map;
-      map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "bottom-right");
-      map.addControl(new maplibregl.FullscreenControl({ container: frame.current ?? undefined }), "bottom-right");
+      for (const h of HANDLERS) map[h].disable();
+      navRef.current = new maplibregl.NavigationControl({ visualizePitch: true });
 
-      // Masba-style callout on the town centre. It names the town from afar and the Poblacion up close.
+      // A gold point with a boxed label on the Municipal Hall. It names the
+      // town from afar, the Poblacion closer in, and the hall up close.
       const el = document.createElement("div");
       el.className = "dg-callout";
-      el.innerHTML =
-        '<span class="dg-callout-ring"></span><span class="dg-callout-ring"></span><span class="dg-callout-dot"></span>' +
-        `<span class="dg-callout-line"></span><span class="dg-callout-box"><b>Del Gallego</b>${dms(TOWN.lat, TOWN.lng)}</span>`;
       el.setAttribute("aria-hidden", "true");
-      new maplibregl.Marker({ element: el, anchor: "center" }).setLngLat([TOWN.lng, TOWN.lat]).addTo(map);
+      el.innerHTML =
+        '<span class="dg-callout-ring"></span><span class="dg-callout-dot"></span>' +
+        '<span class="dg-callout-line"></span><span class="dg-callout-box"></span>';
+      new maplibregl.Marker({ element: el, anchor: "center" }).setLngLat([MUNICIPAL_HALL.lng, MUNICIPAL_HALL.lat]).addTo(map);
       const label = el.querySelector(".dg-callout-box") as HTMLElement;
+      const coords = dms(MUNICIPAL_HALL.lat, MUNICIPAL_HALL.lng);
       const relabel = () => {
-        const near = map.getZoom() >= 9.5;
-        label.innerHTML = near
-          ? `<b>Poblacion</b>Town centre · ${dms(TOWN.lat, TOWN.lng)}`
-          : `<b>Del Gallego</b>${dms(TOWN.lat, TOWN.lng)}`;
+        const z = map.getZoom();
+        label.innerHTML =
+          z >= 13.5 ? `<b>Municipal Hall</b>Poblacion · ${coords}` : z >= 9.5 ? `<b>Poblacion</b>${coords}` : `<b>Del Gallego</b>${coords}`;
       };
+      relabel();
       map.on("zoomend", relabel);
 
       const popup = new maplibregl.Popup({ closeButton: true, maxWidth: "260px", offset: 12 });
       popupRef.current = popup;
-
-      const flyTo = (cam: Camera, duration: number) =>
-        new Promise<void>((resolve) => {
-          map.once("moveend", () => resolve());
-          map.flyTo({ ...cam, duration: reduceMotion ? 0 : duration, essential: false, curve: 1.6 });
-        });
-      const cameraFor = (i: StageIndex): Camera => STAGES[i].camera ?? townCamera(map, threeDRef.current);
-      const go = (i: StageIndex) => {
-        introRun++;
-        popup.remove();
-        setStage(i);
-        void flyTo(cameraFor(i), 2600);
-      };
-      goRef.current = go;
-
       const show = (b: Barangay) => {
-        introRun++;
-        setStage(3);
         popup
           .setLngLat([b.lng, b.lat])
           .setHTML(
@@ -251,22 +247,10 @@ export function DelGallegoMap({ className }: { className?: string }) {
               `<a class="dg-popup-link" href="/browse?q=${encodeURIComponent(searchName(b))}">Search records about ${escapeHtml(searchName(b))} →</a>`,
           )
           .addTo(map);
-        map.flyTo({ center: [b.lng, b.lat], zoom: Math.max(map.getZoom(), 12.6), pitch: threeDRef.current ? HOME.pitch : 0,
-          duration: reduceMotion ? 0 : 1400 });
+        map.flyTo({ center: [b.lng, b.lat], zoom: Math.max(map.getZoom(), 12.6), pitch: TOWN_VIEW.pitch,
+          duration: reduceMotion.current ? 0 : 1400 });
       };
-      showRef.current = show;
-
-      const intro = async () => {
-        const run = ++introRun;
-        for (const i of [1, 2, 3] as const) {
-          if (run !== introRun || cancelled) return;
-          setStage(i);
-          await flyTo(cameraFor(i), i === 3 ? 3800 : 3000);
-          await new Promise((r) => setTimeout(r, 350));
-        }
-      };
-      // Any touch of the map hands control to the visitor.
-      for (const ev of ["mousedown", "touchstart", "wheel"] as const) map.on(ev, () => { introRun++; });
+      if (apiRef) apiRef.current = { show };
 
       map.on("error", (e) => {
         // A missing tile is not fatal; a style that fails to load is.
@@ -284,168 +268,76 @@ export function DelGallegoMap({ className }: { className?: string }) {
         // Start with the credits folded into the (i) button; they open on tap.
         box.current?.querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show");
         setState("ready");
-        relabel();
-
-        if (reduceMotion) {
-          setStage(3);
-          map.jumpTo(townCamera(map, true));
-          return;
-        }
-        // Fly in once the map is on screen.
-        observer = new IntersectionObserver(
-          (entries) => {
-            if (entries.some((x) => x.isIntersecting)) {
-              observer?.disconnect();
-              void intro();
-            }
-          },
-          { threshold: 0.45 },
-        );
-        if (frame.current) observer.observe(frame.current);
       });
     }).catch(() => setState("error"));
 
     return () => {
       cancelled = true;
-      observer?.disconnect();
       popupRef.current?.remove();
       mapRef.current?.remove();
       mapRef.current = null;
+      if (apiRef) apiRef.current = null;
     };
-  }, []);
+  }, [apiRef]);
 
-  const toggle3D = () => {
+  // Move to the current stop.
+  useEffect(() => {
     const map = mapRef.current;
-    if (!map) return;
-    const next = !threeD;
-    setThreeD(next);
-    threeDRef.current = next;
-    map.setTerrain(next ? { source: "terrain", exaggeration: EXAGGERATION } : null);
-    map.easeTo({ pitch: next ? HOME.pitch : 0, bearing: next ? HOME.bearing : 0, duration: 900 });
-  };
+    if (state !== "ready" || !map || !box.current) return;
+    const padding = paddingFor(box.current);
+    const duration = reduceMotion.current ? 0 : 2400;
+    popupRef.current?.remove();
+    const cam = CAMERAS[stop];
+    if (cam) {
+      map.flyTo({ ...cam, padding, duration, essential: false, curve: 1.5 });
+      return;
+    }
+    // fitBounds and cameraForBounds land far too wide on the globe, so work
+    // out the flat Web Mercator zoom that fits the padded area, then tilt.
+    const { width, height } = box.current.getBoundingClientRect();
+    map.flyTo({
+      center: [(W + E) / 2, (S + N) / 2 - 0.015],
+      // The tilt enlarges the near side, so back off half a zoom level.
+      zoom: fitZoom(width - padding.left - padding.right, height - padding.top - padding.bottom) - 0.5,
+      ...TOWN_VIEW,
+      padding,
+      duration,
+      essential: false,
+      curve: 1.5,
+    });
+  }, [stop, state]);
 
-  const fly = (b: Barangay) => {
-    if (state !== "ready") return;
-    showRef.current(b);
-    frame.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-  };
-
-  const rail = (
-    <ol className="flex gap-1 sm:flex-col sm:gap-0" aria-label="Zoom to">
-      {STAGES.map((s, i) => {
-        const active = stage === i;
-        return (
-          <li key={s.id} className="relative">
-            <button
-              type="button"
-              aria-pressed={active}
-              disabled={state !== "ready"}
-              onClick={() => goRef.current(i as StageIndex)}
-              className={cn(
-                "group flex h-9 items-center gap-2 rounded-full px-3 font-mono text-xs whitespace-nowrap transition-colors focus-visible:ring-3 focus-visible:ring-highlight/60 focus-visible:outline-none sm:h-11 sm:flex-row-reverse sm:rounded-none sm:px-0 sm:pr-0",
-                active ? "bg-highlight text-navy sm:bg-transparent sm:text-white" : "bg-white/10 text-white/70 hover:text-white sm:bg-transparent",
-              )}
-            >
-              <span
-                aria-hidden="true"
-                className={cn(
-                  "hidden size-2.5 rounded-full border sm:block",
-                  active ? "border-highlight bg-highlight shadow-[0_0_0_4px_rgb(242_194_48/0.25)]" : "border-white/60 bg-navy",
-                )}
-              />
-              {s.label}
-            </button>
-          </li>
-        );
-      })}
-    </ol>
-  );
+  // Hand the map over at the last stop, and take it back when the visitor scrolls up.
+  useEffect(() => {
+    const map = mapRef.current;
+    const nav = navRef.current;
+    if (state !== "ready" || !map || !nav) return;
+    for (const h of HANDLERS) {
+      if (interactive) map[h].enable();
+      else map[h].disable();
+    }
+    if (interactive && !map.hasControl(nav)) map.addControl(nav, "bottom-right");
+    if (!interactive && map.hasControl(nav)) map.removeControl(nav);
+  }, [interactive, state]);
 
   return (
-    <div className="space-y-4">
-      <div
-        ref={frame}
-        className={cn(
-          "relative overflow-hidden rounded-2xl bg-[radial-gradient(ellipse_at_60%_45%,#2a56b8_0%,#13306f_38%,#081633_75%)] ring-1 ring-white/15",
-          className,
-        )}
-      >
-        {/* MapLibre makes its container position: relative, so it sits inside a positioned box. */}
-        <div className="absolute inset-0">
-          <div
-            ref={box}
-            className="h-full w-full"
-            role="region"
-            aria-label="Interactive 3D satellite map that flies from Earth to Del Gallego, Camarines Sur, with its barangays. The list of barangays below the map has the same places."
-          />
-        </div>
-        {state !== "ready" && (
-          <div className="absolute inset-0 grid place-items-center p-6 text-center">
-            <p className="max-w-xs text-sm text-white/85">
-              {state === "loading" && "Loading the map of Del Gallego…"}
-              {state === "unsupported" && "This device cannot show the 3D map. The barangays are listed below."}
-              {state === "error" && "The map could not load right now. The barangays are listed below."}
-            </p>
-          </div>
-        )}
-        {state === "ready" && (
-          <>
-            <div className="pointer-events-none absolute top-4 left-4 space-y-1">
-              <p className="font-mono text-[0.7rem] tracking-wider text-white/75 uppercase">{dms(TOWN.lat, TOWN.lng)}</p>
-              <p className="text-lg font-bold text-white drop-shadow">{STAGES[stage].label}</p>
-            </div>
-            <div className="absolute top-4 right-4 hidden rounded-xl bg-navy/60 px-4 py-1 ring-1 ring-white/15 backdrop-blur-sm sm:block">
-              <div aria-hidden="true" className="absolute top-6 right-[20.5px] bottom-6 w-px bg-white/35" />
-              {rail}
-            </div>
-            <div className="absolute bottom-3 left-3 flex gap-2">
-              <MapButton onClick={toggle3D} label={threeD ? "Flat view" : "3D view"}>
-                {threeD ? <Square aria-hidden="true" className="size-4" /> : <Mountain aria-hidden="true" className="size-4" />}
-              </MapButton>
-              <MapButton onClick={() => goRef.current(3)} label="Reset view">
-                <RotateCcw aria-hidden="true" className="size-4" />
-              </MapButton>
-            </div>
-          </>
-        )}
+    <div className={cn("relative bg-navy", className)}>
+      {/* MapLibre makes its container position: relative, so it sits inside a positioned box. */}
+      <div className={cn("absolute inset-0", !interactive && "pointer-events-none")}>
+        <div
+          ref={box}
+          className="h-full w-full"
+          role="region"
+          aria-label="Satellite map of Del Gallego, Camarines Sur. It moves with the captions on this page; the list of barangays has the same places."
+        />
       </div>
-      {state === "ready" && <div className="-mt-1 overflow-x-auto pb-1 sm:hidden">{rail}</div>}
-      <details className="group rounded-xl border border-white/15 bg-white/5 text-white">
-        <summary className="cursor-pointer list-none px-4 py-3 font-medium marker:hidden">
-          <span className="underline-offset-4 group-open:underline">The barangays of Del Gallego</span>
-          <span className="text-sm font-normal text-white/70"> · choose one to see it on the map</span>
-        </summary>
-        <ul className="flex flex-wrap gap-2 border-t border-white/15 px-4 py-3">
-          {BARANGAYS.map((b) => (
-            <li key={b.name}>
-              {state === "ready" ? (
-                <button type="button" onClick={() => fly(b)}
-                  className={cn("inline-flex h-9 items-center rounded-full border border-white/25 px-3 text-sm hover:border-highlight hover:bg-white/10 focus-visible:ring-3 focus-visible:ring-highlight/60 focus-visible:outline-none",
-                    b.center && "border-highlight bg-highlight/20 font-medium")}>
-                  {b.name}
-                </button>
-              ) : (
-                <a href={`/browse?q=${encodeURIComponent(searchName(b))}`} className="inline-flex h-9 items-center rounded-full border border-white/25 px-3 text-sm hover:bg-white/10">
-                  {b.name}
-                </a>
-              )}
-            </li>
-          ))}
-        </ul>
-      </details>
+      {state !== "ready" && (
+        <p className="absolute right-4 bottom-4 max-w-xs text-right text-sm text-white/85">
+          {state === "loading" && "Loading the map of Del Gallego…"}
+          {state === "unsupported" && "This device cannot show the 3D map."}
+          {state === "error" && "The map could not load right now."}
+        </p>
+      )}
     </div>
-  );
-}
-
-function MapButton({ onClick, label, children }: { onClick: () => void; label: string; children: React.ReactNode }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="inline-flex h-10 items-center gap-2 rounded-full border border-white/30 bg-navy/80 px-4 text-sm font-medium text-white shadow-md backdrop-blur hover:bg-navy focus-visible:ring-3 focus-visible:ring-highlight/60 focus-visible:outline-none"
-    >
-      {children}
-      {label}
-    </button>
   );
 }

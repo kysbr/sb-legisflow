@@ -11,9 +11,9 @@ const UPDATED = "December 2026";
 
 export default function PrivacyPage() {
   return (
-    <article className="max-w-prose space-y-8">
+    <article className="max-w-measure space-y-8 font-serif text-[1.05rem] leading-relaxed">
       <header className="space-y-2">
-        <h1 className="text-2xl font-bold tracking-tight text-navy">Privacy notice</h1>
+        <h1 className="text-3xl font-semibold text-navy">Privacy notice</h1>
         <p className="text-sm text-muted-foreground">Last updated {UPDATED}</p>
         <p>
           The {t.org.body} of the {t.org.lgu} respects your privacy. This notice explains what personal data{" "}

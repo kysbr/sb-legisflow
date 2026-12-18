@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { Clock, MapPin, Search } from "lucide-react";
+import { Clock, MapPin } from "lucide-react";
 import { NavLink } from "@/components/nav-link";
 import { Seal } from "@/components/seal";
 import { t } from "@/lib/i18n";
@@ -25,12 +25,12 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
           </p>
         </div>
       </div>
-      <header className="z-30 border-b bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/85 sm:sticky sm:top-0">
-        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-3 md:flex-row md:items-center md:justify-between md:gap-6">
-          <Link href="/" className="flex items-center gap-3">
+      <header className="border-b border-rule bg-white">
+        <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 pt-4 md:flex-row md:items-end md:justify-between md:gap-6">
+          <Link href="/" className="flex items-center gap-3 pb-4">
             <Seal preload className="size-12" />
             <span className="leading-tight">
-              <span className="block text-base font-bold tracking-tight text-navy">
+              <span className="block font-serif text-lg font-semibold text-navy">
                 {t.org.body} ng Del Gallego
               </span>
               <span className="block text-sm text-muted-foreground">
@@ -38,36 +38,27 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
               </span>
             </span>
           </Link>
-          <div className="flex items-center gap-3">
-            <nav aria-label="Main" className="-mx-1 flex gap-1 overflow-x-auto">
-              {/* The highlight needs the current URL; plain links show until it is known. */}
-              <Suspense fallback={<NavItems highlight={false} />}>
-                <NavItems highlight />
-              </Suspense>
-            </nav>
-            <Link
-              href="/browse"
-              className="ml-auto hidden h-10 shrink-0 items-center gap-2 rounded-full bg-navy px-4 text-sm font-semibold text-white hover:bg-primary focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none sm:inline-flex"
-            >
-              <Search aria-hidden="true" className="size-4" />
-              Search records
-            </Link>
-          </div>
+          <nav aria-label="Main" className="-mx-1 flex overflow-x-auto">
+            {/* The highlight needs the current URL; plain links show until it is known. */}
+            <Suspense fallback={<NavItems highlight={false} />}>
+              <NavItems highlight />
+            </Suspense>
+          </nav>
         </div>
       </header>
 
-      <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:py-8">
+      <main id="main" className="w-full flex-1">
         {children}
       </main>
 
-      <footer className="mt-16 border-t-4 border-highlight bg-navy text-white">
+      <footer className="border-t-4 border-highlight bg-navy text-white">
         <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 text-sm md:grid-cols-[1.6fr_1fr_1fr]">
           <div className="flex gap-4">
-            <Seal className="size-14 shrink-0 ring-white/20" />
+            <Seal className="size-14 ring-white/20" />
             <div className="space-y-1">
-              <p className="font-semibold">{t.org.body} ng Del Gallego</p>
+              <p className="font-serif text-base font-semibold">{t.org.body} ng Del Gallego</p>
               <p className="text-white/80">{t.org.lgu}, {t.org.province}</p>
-              <p className="max-w-prose pt-2 text-white/70">{t.public.disclaimer}</p>
+              <p className="max-w-measure pt-2 text-white/70">{t.public.disclaimer}</p>
             </div>
           </div>
           <div className="space-y-3">
@@ -99,8 +90,9 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
 }
 
 function NavItems({ highlight }: { highlight: boolean }) {
+  // Text links on a baseline; the current page gets a gold rule under it.
   const className =
-    "rounded-full px-3.5 py-2 text-sm font-semibold whitespace-nowrap text-navy/75 hover:bg-accent hover:text-navy";
+    "border-b-[3px] border-transparent px-3 pt-2 pb-3 text-[0.95rem] font-semibold whitespace-nowrap text-navy/75 hover:border-rule hover:text-navy";
   return nav.map((item) =>
     highlight ? (
       <NavLink
@@ -108,7 +100,7 @@ function NavItems({ highlight }: { highlight: boolean }) {
         href={item.href}
         exact={item.exact}
         className={className}
-        activeClassName="bg-secondary text-primary ring-1 ring-highlight"
+        activeClassName="border-highlight text-navy hover:border-highlight"
       >
         {item.label}
       </NavLink>

@@ -27,6 +27,11 @@ const TITLES: Record<string, string> = {
 };
 
 export function noticeTitle(n: Pick<Notice, "type" | "data">): string {
+  if (n.type === "deadline_reminder") {
+    const stage = String(n.data.stage ?? "");
+    const what = n.data.kind === "matter" ? "Target date" : "Action";
+    return stage.startsWith("overdue") ? `${what} overdue` : stage === "today" ? `${what} due today` : `${what} due soon`;
+  }
   if (n.type === "status_changed" && n.data.to) {
     return `Now: ${STATUS[n.data.to as StatusCode]?.memberLabel ?? String(n.data.to)}`;
   }

@@ -1061,3 +1061,75 @@ describe("action items", () => {
     await assert.rejects(db.as(anon, `select * from public.action_overview`), /permission denied/);
   });
 });
+
+describe("deadline reminders", () => {
+  let matterId: string;
+  const today = new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10); // Manila
+  const shift = (days: number) => new Date(Date.parse(today) + days * 86400_000).toISOString().slice(0, 10);
+  const queue = () => db.as<{ n: number }>(serviceRole, `select public.queue_deadline_reminders() as n`).then((r) => r[0].n);
+  const stageOf = (d: string) => db.as<{ s: string | null }>(user(ids.staff), `select public.reminder_stage($1::date) as s`, [d]).then((r) => r[0].s);
+  const reminders = (who: string) =>
+    db.as<{ data: { kind: string; stage: string; act_no?: string; ltn: string } }>("postgres",
+      `select data from public.notifications where type = 'deadline_reminder' and user_id = $1 order by data->>'reminder_key'`, [who]);
+  const addAction = (description: string, owner: string, deadline: string) =>
+    db.as<{ id: string }>(user(ids.admin),
+      `insert into public.actions (matter_id, description, owner_id, deadline) values ($1, $2, $3, $4) returning id`,
+      [matterId, description, owner, deadline]).then((r) => r[0].id);
+
+  before(async () => {
+    // Clear reminders other suites' data may have queued, so counts here are exact.
+    await queue();
+    await db.as("postgres", `delete from public.notifications where type = 'deadline_reminder'`);
+    await db.as("postgres", `update public.actions set completed_at = now() where completed_at is null`);
+    await db.as("postgres", `update public.matters set target_date = null`);
+    ({ id: matterId } = await registerMatter(ids.admin, { type: "ORD", subject: "Reminder rules", source: "x" }));
+  });
+
+  test("stages: soon (1-3 days), today, then overdue once a week", async () => {
+    assert.deepEqual(
+      [await stageOf(shift(4)), await stageOf(shift(3)), await stageOf(shift(1)), await stageOf(shift(0)),
+        await stageOf(shift(-1)), await stageOf(shift(-7)), await stageOf(shift(-8)), await stageOf(shift(-15))],
+      [null, "soon", "soon", "today", "overdue-0", "overdue-0", "overdue-1", "overdue-2"],
+    );
+  });
+
+  test("owners and responsible people are reminded once per stage", async () => {
+    await addAction("Due soon", ids.chair, shift(2));
+    await addAction("Due today", ids.chair, shift(0));
+    await addAction("Far away", ids.chair, shift(20));
+    const done = await addAction("Already done", ids.chair, shift(0));
+    await db.as(user(ids.admin), `update public.actions set completed_at = now() where id = $1`, [done]);
+    await db.as(user(ids.admin), `update public.matters set target_date = $2, responsible_user_id = $3 where id = $1`,
+      [matterId, shift(-1), ids.staff]);
+
+    assert.equal(await queue(), 3);
+    assert.deepEqual((await reminders(ids.chair)).map((r) => r.data.stage).sort(), ["soon", "today"]);
+    const [m] = await reminders(ids.staff);
+    assert.deepEqual([m.data.kind, m.data.stage], ["matter", "overdue-0"]);
+    // Running again the same day adds nothing.
+    assert.equal(await queue(), 0);
+  });
+
+  test("moving a deadline starts the reminders over; inactive and finished get none", async () => {
+    const id = await addAction("Moved", ids.member, shift(1));
+    await queue();
+    await db.as(user(ids.admin), `update public.actions set deadline = $2 where id = $1`, [id, shift(3)]);
+    assert.equal(await queue(), 1);
+    assert.equal((await reminders(ids.member)).length, 2);
+
+    await db.as("postgres", `update public.users set active = true where id = $1`, [ids.inactive]);
+    await addAction("Former", ids.inactive, shift(0));
+    await db.as("postgres", `update public.users set active = false where id = $1`, [ids.inactive]);
+    await db.as(user(ids.admin), `update public.matters set status_code = 'CLS' where id = $1`, [matterId]);
+    const before = (await reminders(ids.staff)).length;
+    assert.equal(await queue(), 0);
+    assert.equal((await reminders(ids.staff)).length, before);
+  });
+
+  test("only the server can queue reminders or record job runs", async () => {
+    await assert.rejects(db.as(user(ids.admin), `select public.queue_deadline_reminders()`), /permission denied/);
+    await assert.rejects(db.as(user(ids.admin), `insert into public.scheduled_runs (job, period) values ('x', 'y')`), /permission denied/);
+    await db.as(serviceRole, `insert into public.scheduled_runs (job, period) values ('weekly_summary', '2026-W52')`);
+    await assert.rejects(db.as(serviceRole, `insert into public.scheduled_runs (job, period) values ('weekly_summary', '2026-W52')`), /duplicate key/);
+  });
+});

@@ -61,6 +61,55 @@ test("a finished action asks the Secretary to verify it in the console", () => {
   assert.match(m.text, /https:\/\/sb\.example\/console\/actions\/abc/);
 });
 
+const actionItem = {
+  kind: "action" as const, stage: "soon" as const, daysLeft: 2, deadline: "Sun, December 20, 2026",
+  ltn: "LTN-2026-ORD-001", subject: "Plastics", actNo: "ACT-2026-0004", description: "Draft the committee report",
+};
+
+test("reminders say how close the deadline is", () => {
+  const soon = renderEmail({ kind: "deadline_reminder", name: "Hon. Ana", link: "https://sb.example/members/matters/LTN-2026-ORD-001", item: actionItem });
+  assert.equal(soon.subject, "Due in 2 days: ACT-2026-0004");
+  assert.match(soon.text, /is due in 2 days \(Sun, December 20, 2026\)/);
+  assert.match(soon.text, /mark it done/);
+
+  const late = renderEmail({ kind: "deadline_reminder", name: "Hon. Ana", link: "x", item: { ...actionItem, stage: "overdue", daysLeft: -8 } });
+  assert.equal(late.subject, "Overdue (8 days): ACT-2026-0004");
+  assert.match(late.text, /8 days overdue/);
+  assert.match(late.text, /reason for the delay/);
+
+  const matter = renderEmail({ kind: "deadline_reminder", name: "Staff", link: "x",
+    item: { kind: "matter", stage: "today", daysLeft: 0, deadline: "today", ltn: "LTN-2026-REQ-001", subject: "Fishing gear", nextAction: "Ask MAO" } });
+  assert.equal(matter.subject, "Due today: LTN-2026-REQ-001");
+  assert.match(matter.text, /Next action: Ask MAO/);
+});
+
+test("the Secretary's digest groups reminders by urgency", () => {
+  const m = renderEmail({
+    kind: "daily_digest", name: "Secretary", link: "https://sb.example/console/actions", dateLabel: "Friday, December 18, 2026",
+    items: [
+      { ...actionItem, owner: "Hon. Ana" },
+      { ...actionItem, actNo: "ACT-2026-0001", stage: "overdue", daysLeft: -1, owner: "Hon. Ben" },
+    ],
+  });
+  assert.equal(m.subject, "Deadline reminders sent today: 2 (Friday, December 18, 2026)");
+  assert.ok(m.text.indexOf("Overdue (1)") < m.text.indexOf("Due within 3 days (1)"));
+  assert.match(m.text, /- ACT-2026-0001: Draft the committee report · Hon\. Ben · 1 day overdue/);
+});
+
+test("the weekly summary lists stages, overdue items and the week's events", () => {
+  const m = renderEmail({
+    kind: "weekly_summary", name: "Vice Mayor", link: "https://sb.example/members/board", weekLabel: "week of Monday, December 21, 2026",
+    open: 7, counts: [{ label: "For hearing", count: 1 }], overdue: ["LTN-2026-BO-MAG2-003 Coconut buyers · 82 days overdue"],
+    events: [], waiting: [], awaitingVerification: 0,
+  });
+  assert.equal(m.subject, "SB weekly summary: week of Monday, December 21, 2026");
+  assert.match(m.text, /7 matters are open/);
+  assert.match(m.text, /- For hearing: 1/);
+  assert.match(m.text, /Overdue \(1\):\n- LTN-2026-BO-MAG2-003/);
+  assert.match(m.text, /This week's hearings and sessions:\nNothing scheduled\./);
+  assert.doesNotMatch(m.text, /verification/);
+});
+
 test("escapeHtml covers quotes", () => {
   assert.equal(escapeHtml(`<a href="x">'</a>`), "&lt;a href=&quot;x&quot;&gt;&#39;&lt;/a&gt;");
 });
